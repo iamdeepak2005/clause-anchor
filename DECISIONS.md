@@ -74,3 +74,23 @@ When the retriever score is below threshold or the LLM cannot answer:
 - It formats a standardized refusal message containing the reason for refusal, top candidate clauses considered, and a specific contact recommendation (supervisor or district offices).
 - API authentication errors, rate limits, and network errors are caught and returned as clean diagnostic messages without crashing the CLI.
 
+---
+
+## Phase 3 — Verification, Defense & Submission Prep
+
+### Automated Verification Test Suite (`tests/test_all.py`)
+
+Rather than relying on manual inspection, Phase 3 implements `tests/test_all.py` to programmatically validate all 10 query scenarios:
+1. **Retrieval Precision**: Confirms expected `§` clause containment among top matches.
+2. **Deterministic Contradiction Detection**: Asserts that §4.3.2 (10 days) vs §9.1.4 (30 days) triggers the `[!] CONTRADICTION DETECTED` warning flag.
+3. **Two-Stage Refusal Logic**: Confirms that off-topic queries (score < 1.5) immediately refuse at Stage 1, while borderline queries execute Stage 2 grounded refusals via the LLM prompt.
+
+### Technical Defense Readiness (`DEFENSE.md`)
+
+To ensure the author can defend every design choice in a live Q&A panel, `DEFENSE.md` explicitly documents:
+- **Chunking Trade-offs**: Why `§`-clause boundaries outperform arbitrary fixed-token splits.
+- **Retrieval Engine Trade-offs**: Why transparent BM25 keyword search outperforms vector embeddings for structured legal text.
+- **Refusal System Architecture**: How score thresholding combined with low-temperature LLM system rules prevents hallucinations.
+- **Edge Cases & Failure Modes**: Handling of manual cross-referencing gaps (e.g. §7.1.3 referencing non-existent student rules in §5.4).
+
+

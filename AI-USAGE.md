@@ -40,3 +40,19 @@ Disclosure of AI tool usage in building clause-anchor.
 - Authored the 10 test question suite (`tests/questions.md`) to systematically test answerability, gaps, contradictions, and refusals.
 - Verified that all Gemini API calls strictly respect grounding rules and refusal boundaries.
 
+---
+
+## Phase 3 — Verification, Defense & Submission Prep
+
+**AI tool used**: AI coding assistant for test harness scaffolding and defense guide formatting.
+
+**What it was used for:**
+- Writing initial structure for `tests/test_all.py`.
+- Structuring `DEFENSE.md` cheat sheet layout based on evaluation criteria.
+
+**What I did independently:**
+- Authored all technical defense arguments explaining chunking, BM25 retrieval, and two-stage refusal design.
+- Formulated failure mode analysis for manual cross-referencing gaps.
+- Ran end-to-end automated verification tests ensuring 100% pass rate.
+
+

@@ -1,76 +1,90 @@
 # clause-anchor
 
-A command-line tool that answers policy questions from the Calder County Household Support Program manual, citing exact clauses, and refuses when the manual doesn't cover the question.
+A grounded, citation-based policy manual assistant for the Calder County Household Support Program. It answers questions using exact clause references (`§N.M.P`), flags internal policy contradictions, and enforces a strict two-stage refusal mechanism when queries are out of scope.
+
+---
 
 ## Quick Start
 
 ### Prerequisites
 
-- Python 3.10 or later
+- Python 3.10 or later (Python 3.12 recommended)
 - A [Google Gemini API key](https://aistudio.google.com/apikey) (free tier is sufficient)
 
-### Setup
+### Setup & Installation
 
 ```bash
 # Clone the repository
 git clone https://github.com/iamdeepak2005/clause-anchor.git
 cd clause-anchor
 
-# No external dependencies are needed for Phase 1 (retrieval only).
-# Phase 2 requires the google-genai SDK:
-pip install google-genai
+# Install dependencies
+pip install -r requirements.txt
 
-# Set your Gemini API key (used in Phase 2 for answer generation)
-# On Windows (PowerShell):
+# Set your Gemini API key
+# Windows (PowerShell):
 $env:GEMINI_API_KEY = "your-api-key-here"
 
-# On Linux/macOS:
+# Linux/macOS:
 export GEMINI_API_KEY="your-api-key-here"
 ```
 
-### Running
+### Running the Assistant
 
 ```bash
-# Ask a question about the policy manual
-python -m clause_anchor "What is the income threshold for a household of 3?"
+# Standard policy query
+py -3.12 -m clause_anchor "What is the monthly income threshold for a household of 4 people?"
 
-# The tool retrieves the most relevant clauses and shows their match scores.
-# In Phase 2, it will also generate a grounded answer or refuse if the
-# manual doesn't cover the question.
+# Query triggering internal policy contradiction detection (§4.3.2 vs §9.1.4)
+py -3.12 -m clause_anchor "How many days does a recipient have to report a change in income?"
+
+# Out-of-scope query triggering refusal
+py -3.12 -m clause_anchor "What is the weather forecast for tomorrow?"
 ```
+
+### Running Automated Verification Tests
+
+```bash
+py -3.12 tests/test_all.py
+```
+
+---
 
 ## Project Structure
 
 ```
 clause-anchor/
 ├── data/
-│   └── policy-manual.md      # The policy corpus (Calder County HSP manual)
+│   └── policy-manual.md        # Calder County HSP policy corpus (148 clauses)
 ├── clause_anchor/
 │   ├── __init__.py
-│   ├── __main__.py            # CLI entry point
-│   ├── chunker.py             # Parses manual into individual clauses
-│   ├── config.py              # Configuration and environment variables
-│   └── retriever.py           # BM25 keyword retriever
+│   ├── __main__.py             # CLI pipeline entry point
+│   ├── chunker.py              # Clause-boundary markdown parser (§-level chunks)
+│   ├── config.py               # Settings & API key configuration
+│   ├── decide.py               # Decision engine (thresholding & contradiction detection)
+│   ├── compose.py              # Gemini 3.6 Flash composer & refusal formatter
+│   └── retriever.py            # BM25 transparent keyword search engine
 ├── tests/
-├── DECISIONS.md               # Design decisions and reasoning
-├── AI-USAGE.md                # AI tool usage disclosure
+│   ├── questions.md            # 10-question evaluation suite & benchmark results
+│   └── test_all.py             # Automated test runner script
+├── DECISIONS.md                # Architectural design decisions & trade-offs
+├── DEFENSE.md                  # Live technical evaluation Q&A defense guide
+├── AI-USAGE.md                 # Disclosure of AI assistance
+├── requirements.txt            # Python dependencies (google-genai)
 └── README.md
 ```
 
+---
+
 ## How It Works
 
-1. **Chunking**: The policy manual is split into individual clauses at each `§Part.Section.Paragraph` boundary (e.g. `§4.3.2`). Sub-items like `(a)`, `(b)` and tables stay with their parent clause.
+1. **Clause-Boundary Chunking**: The manual is parsed into 148 self-contained clauses at each `§Part.Section.Paragraph` boundary (e.g. `§4.3.2`). Tables and sub-lists remain with their parent clause.
+2. **Transparent BM25 Retrieval**: Candidate clauses are retrieved and scored using term-frequency and inverse document frequency (IDF).
+3. **Decision & Contradiction Engine**: Checks if top match score meets `RELEVANCE_THRESHOLD = 1.5`. Runs deterministic regex check for conflicting numeric rules between related clauses (§4.3.2 10 days vs §9.1.4 30 days).
+4. **Grounded Generation / Refusal**: Answers are generated via `gemini-3.6-flash` at `temperature=0.1` citing exact `§` clauses. If out of scope, the system skips LLM calls and formats a structured refusal with supervisor/district office contact advice.
 
-2. **Retrieval**: Questions are matched against clauses using BM25 scoring — a standard information retrieval algorithm that ranks documents by how well their terms match the query, weighted by how distinctive those terms are across the whole corpus.
+---
 
-3. **Answer / Refuse** *(Phase 2)*: Retrieved clauses are evaluated to decide whether the manual covers the question. If yes, an LLM generates a grounded answer citing specific clauses. If not, the tool refuses and suggests who to ask.
+## Technical Defense & Evaluation
 
-## Environment Variables
-
-| Variable | Required | Description |
-|:--|:--|:--|
-| `GEMINI_API_KEY` | Yes (Phase 2+) | Google Gemini API key. Get one free at [AI Studio](https://aistudio.google.com/apikey). |
-
-## License
-
-This project is a hackathon submission.
+For a detailed breakdown of design choices, trade-offs (BM25 vs Vector Search, Clause boundaries vs Fixed-token windows), and live Q&A panel preparation, see **[DEFENSE.md](DEFENSE.md)** and **[DECISIONS.md](DECISIONS.md)**.
