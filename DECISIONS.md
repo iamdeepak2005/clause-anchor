@@ -127,5 +127,28 @@ Paragraph 2.2 of Amendment No. 2026-01 explicitly aligned §9.1.4 (14 days) with
 
 Per §5.3 of the amendment and §7.4.3 of the manual, claim periods straddling 1 March 2026 (e.g. Feb 20 to March 10) are detected via `parse_date_input()`. The CLI outputs a clear `[!] SPANNING CLAIM PERIOD DETECTED` notice informing the user that awards are apportioned across both pre- and post-amendment figures.
 
+---
+
+## Phase 5 — CLI Usability Polish (Terminal-Only Refinement)
+
+### Rationale: Terminal-Only CLI vs Web/GUI Front End
+
+We deliberately chose to remain strictly inside the terminal and not build a web UI, FastAPI server, or chat interface for the following reasons:
+1. **Handbook & Evaluation Alignment**: The problem statement explicitly notes that front-end interface quality is not scored for this challenge, and no web front end is required.
+2. **Demonstration & Scriptability Efficiency**: A rich terminal application provides an instant, zero-setup demonstration experience for judges running the code from a clean terminal while preserving automated CLI scriptability (`--run-tests`).
+
+### Friction Removed by Phase 5 Enhancements
+
+| Usability Enhancement | Specific Friction Removed | Technical Implementation |
+|:---|:---|:---|
+| **1. Persistent Interactive Loop** | Eliminates needing to re-run `python -m clause_anchor` for every question during live panel defense. Remembers last entered claim date. | `run_interactive_loop()` with date persistence and `exit`/`quit` triggers. |
+| **2. Rich Terminal Styling** | Replaces plain text walls with distinct visual panels for Answers (Green), Refusals (Red), Contradictions (Yellow), and Spanning Periods (Magenta). | Built using Python `rich` library (`Panel`, `Table`, `Rule`). |
+| **3. Startup Help Banner** | Provides instant on-screen guidance when launched, removing the need to consult external README documentation. | Rich `Panel` displayed on interactive session start. |
+| **4. Processing Status Indicators** | Eliminates user uncertainty during network API latency or BM25 indexing by showing active status feedback. | Wrapped using `console.status(..., spinner="dots")`. |
+| **5. Built-in Test Runner (`--run-tests`)** | Enables instant validation of all 16 evaluation questions in a single command, producing a clean Rich summary table. | `run_tests_cmd()` integrated directly into CLI argument parser. |
+| **6. Input History Navigation** | Allows up-arrow key navigation to recall prior questions and date inputs within an interactive session. | Python `readline` module binding. |
+| **7. Human-Readable Error Handling** | Replaces raw Python tracebacks (e.g., missing API key, bad date format, missing manual file) with clear, actionable advice. | Friendly error panels catching `FileNotFoundError`, `ValueError`, and network errors. |
+
+
 
 

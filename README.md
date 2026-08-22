@@ -20,17 +20,24 @@ cd clause-anchor
 
 # Install dependencies
 pip install -r requirements.txt
-
-# Set your Gemini API key
-# Windows (PowerShell):
-$env:GEMINI_API_KEY = "your-api-key-here"
-
-# Linux/macOS:
-export GEMINI_API_KEY="your-api-key-here"
 ```
+
+Dependencies:
+- `google-genai` (≥ 1.0.0): Official SDK for Gemini API integration.
+- `rich` (≥ 13.0.0): Terminal formatting library for interactive panels, tables, and status spinners.
 
 ### Running the Assistant
 
+#### 1. Interactive Loop Session Mode (Recommended for Demos)
+Simply run without arguments to launch a persistent interactive session:
+```bash
+py -3.12 -m clause_anchor
+```
+- Displays an interactive startup banner.
+- Prompts for claim date (press Enter to keep previous date or default to today).
+- Prompts for policy questions continuously until typing `exit` or `quit`.
+
+#### 2. One-Off Command Mode
 ```bash
 # Standard policy query (defaults to today's date)
 py -3.12 -m clause_anchor "What is the monthly income threshold for a household of 4 people?"
@@ -51,10 +58,10 @@ py -3.12 -m clause_anchor "How many days does a recipient have to report a chang
 py -3.12 -m clause_anchor "What rules apply for a claim period?" --date 2026-02-20:2026-03-10
 ```
 
-### Running Automated Verification Tests (16 Tests)
-
+#### 3. Automated Built-in Test Suite Mode (`--run-tests`)
 ```bash
-py -3.12 tests/test_all.py
+# Runs the full 16-question verification suite and displays a Rich summary table
+py -3.12 -m clause_anchor --run-tests
 ```
 
 ---

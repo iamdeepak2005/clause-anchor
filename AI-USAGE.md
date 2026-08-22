@@ -71,5 +71,22 @@ Disclosure of AI tool usage in building clause-anchor.
 - Implemented contradiction resolution suppression logic for post-amendment dates.
 - Verified end-to-end claim date CLI functionality across pre-cutoff, post-cutoff, and spanning period queries.
 
+---
+
+## Phase 5 — CLI Usability Polish
+
+**AI tool used**: AI coding assistant for Rich terminal formatting and interactive loop wrapper.
+
+**What it was used for:**
+- Structuring `rich` console panels, tables, and spinners in `clause_anchor/__main__.py`.
+- Wiring the `--run-tests` flag to execute the 16-question verification suite.
+
+**What I did independently:**
+- Selected `rich` as the minimal, single-dependency terminal formatting solution.
+- Designed the interactive prompt workflow and claim date memory persistence logic.
+- Ensured total backward compatibility for non-interactive one-off command executions.
+- Performed end-to-end validation across clean-clone scenarios.
+
+
 
 
