@@ -22,3 +22,21 @@ Disclosure of AI tool usage in building clause-anchor.
 **What the AI did NOT do:**
 - No design decisions were delegated to the AI.
 - The AI did not choose the retrieval algorithm, the chunking boundaries, or the project structure — those were all specified in the prompt.
+
+---
+
+## Phase 2 — Decide, Compose & Refuse
+
+**AI tool used**: AI coding assistant for module scaffolding, prompt template draft, and CLI wiring.
+
+**What it was used for:**
+- Writing initial boilerplate for `decide.py` and `compose.py`.
+- Formulating system prompt rules for `gemini-2.0-flash`.
+- Formatting error handlers for API exceptions and Windows UTF-8 encoding support.
+
+**What I did independently:**
+- Selected the refusal threshold strategy (`RELEVANCE_THRESHOLD = 1.5`) based on manual score distribution inspection.
+- Designed the contradiction detection logic combining section matching with regex numeric extraction.
+- Authored the 10 test question suite (`tests/questions.md`) to systematically test answerability, gaps, contradictions, and refusals.
+- Verified that all Gemini API calls strictly respect grounding rules and refusal boundaries.
+

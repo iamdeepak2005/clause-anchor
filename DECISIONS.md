@@ -35,3 +35,42 @@ BM25 (keyword/term-frequency based retrieval) was chosen over embedding-based re
 - **Refusal logic**: Depends on having a threshold for "good enough match", which requires seeing real score distributions first. Phase 1 gives us those distributions.
 - **Embeddings / hybrid retrieval**: See above. Start simple, add complexity only if the simple thing fails.
 - **Stemming / lemmatization**: Could improve recall (matching "eligible" when the query says "eligibility"), but adds a dependency (nltk or similar) and complexity. BM25 with exact token matching is working well enough on test queries.
+
+---
+
+## Phase 2 — Decide, Compose & Refuse
+
+### Refusal Threshold Choice & Design
+
+The refusal threshold is set as a named constant `RELEVANCE_THRESHOLD = 1.5` in `decide.py`.
+
+**Reasoning & Distribution Analysis:**
+- Questions completely outside the domain ("weather forecast") yield top scores of **0.00**.
+- Questions with coincidental word overlap ("federal tax return", matching generic terms like "return" or "file") yield top scores < 5.0, but zero matching clauses.
+- Relevant domain policy questions ("income threshold", "reporting deadlines", "overpayments") yield top scores ranging from **3.89 to 18.10**.
+
+Setting `RELEVANCE_THRESHOLD = 1.5` ensures that completely off-topic questions (score 0.0) are immediately refused at the retrieval stage without wasting LLM API calls or latency. Borderline questions pass through to the Gemini model, which enforces strict grounding rules in the prompt to refuse if the retrieved text does not contain the answer.
+
+### Contradiction Detection Strategy
+
+Rather than relying on the LLM to randomly spot contradictions, `decide.py` contains an explicit numeric rule check:
+1. Regex extracts numeric requirements (e.g. `10 calendar days`, `30 calendar days`).
+2. Candidate clauses are checked for cross-references or shared sections (`_clauses_related`).
+3. If two related clauses specify differing numbers for the same unit (e.g. §4.3.2 specifying 10 days vs §9.1.4 referencing 30 days under §4.3), a `Contradiction` object is constructed and passed to the LLM prompt.
+
+This guarantees that known policy contradictions (such as the reporting deadline contradiction in the HSP manual) are explicitly highlighted to caseworkers and explicitly addressed by the model.
+
+### LLM Integration & Grounding Prompt (`gemini-2.0-flash`)
+
+`compose.py` uses `gemini-2.0-flash` via the official `google-genai` Python SDK.
+- **Why `gemini-2.0-flash`**: It offers sub-second response times, zero-cost free-tier quota, and high fidelity for strict instruction-following.
+- **Temperature = 0.1**: Minimizes creative extrapolation and forces strict adherence to the provided context.
+- **System Instruction**: Explicitly forbids using outside knowledge, mandates clause-level citations (`§N.M.P`), and requires flagging gaps or contradictions.
+
+### Graceful Error & Refusal Handling
+
+When the retriever score is below threshold or the LLM cannot answer:
+- The system **skips LLM generation entirely** if refused at the decision stage.
+- It formats a standardized refusal message containing the reason for refusal, top candidate clauses considered, and a specific contact recommendation (supervisor or district offices).
+- API authentication errors, rate limits, and network errors are caught and returned as clean diagnostic messages without crashing the CLI.
+
