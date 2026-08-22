@@ -32,17 +32,26 @@ export GEMINI_API_KEY="your-api-key-here"
 ### Running the Assistant
 
 ```bash
-# Standard policy query
+# Standard policy query (defaults to today's date)
 py -3.12 -m clause_anchor "What is the monthly income threshold for a household of 4 people?"
 
-# Query triggering internal policy contradiction detection (§4.3.2 vs §9.1.4)
-py -3.12 -m clause_anchor "How many days does a recipient have to report a change in income?"
+# Query with explicit claim date BEFORE Amendment No. 2026-01 cutoff (Returns $2,410)
+py -3.12 -m clause_anchor "What is the monthly income threshold for a household of 4 people?" --date 2026-02-15
 
-# Out-of-scope query triggering refusal
-py -3.12 -m clause_anchor "What is the weather forecast for tomorrow?"
+# Query with explicit claim date AFTER Amendment No. 2026-01 cutoff (Returns $2,500)
+py -3.12 -m clause_anchor "What is the monthly income threshold for a household of 4 people?" --date 2026-03-15
+
+# Query triggering pre-amendment contradiction (§4.3.2 vs §9.1.4, pre-March 1, 2026)
+py -3.12 -m clause_anchor "How many days does a recipient have to report a change in income?" --date 2026-02-15
+
+# Same query post-amendment (Contradiction RESOLVED to 14 days)
+py -3.12 -m clause_anchor "How many days does a recipient have to report a change in income?" --date 2026-03-15
+
+# Spanning claim period straddling 1 March 2026 (Apportionment notice under §7.4.3)
+py -3.12 -m clause_anchor "What rules apply for a claim period?" --date 2026-02-20:2026-03-10
 ```
 
-### Running Automated Verification Tests
+### Running Automated Verification Tests (16 Tests)
 
 ```bash
 py -3.12 tests/test_all.py

@@ -93,4 +93,39 @@ To ensure the author can defend every design choice in a live Q&A panel, `DEFENS
 - **Refusal System Architecture**: How score thresholding combined with low-temperature LLM system rules prevents hallucinations.
 - **Edge Cases & Failure Modes**: Handling of manual cross-referencing gaps (e.g. §7.1.3 referencing non-existent student rules in §5.4).
 
+---
+
+## Phase 4 — Day-Two Amendment Handling (Amendment No. 2026-01)
+
+### Design Choice: Temporal Rules Table vs Full Database Versioning
+
+When Amendment No. 2026-01 (effective 1 March 2026) was introduced, we evaluated three approaches:
+1. **Full Date-Versioned Corpus**: Duplicating or version-tagging all 148 clause chunks in a database.
+2. **LLM Prompt Context Injection**: Injecting the raw amendment text into the system prompt.
+3. **Explicit Temporal Rules Table (`clause_anchor/temporal.py`)**: A lightweight, deterministic lookup table mapping exact clause modifications.
+
+We chose **Option 3 (Temporal Rules Table)** because:
+- **Zero Architectural Distortion**: The retrieval index and Gemini composer remain completely unchanged — only the text passed to them is dynamically resolved based on the claim date.
+- **Deterministic Basis Handling**: Allows explicit differentiation between `decision_date` (§5.1) and `event_date` (§5.2).
+
+### Legal Cutoff Basis Mapping
+
+| Clause | Description | Basis | Cutoff Date | Pre-Cutoff Rule | Post-Cutoff Rule |
+|:---|:---|:---|:---|:---|:---|
+| **§6.4.1(a)** | Earnings disregard | `decision_date` | 1 March 2026 | $120 / month | **$175 / month** |
+| **§4.3.2** | Reporting deadline | `event_date` | 1 March 2026 | 10 calendar days | **14 calendar days** |
+| **§9.1.4** | Overpayment reference | `decision_date` | 1 March 2026 | 30 calendar days | **14 calendar days** |
+| **§6.6.1** | Income thresholds | `decision_date` | 1 March 2026 | HH 4: $2,410 | **HH 4: $2,500** |
+| **§10.5.2** | Sanction percentage | `decision_date` | 1 March 2026 | 20 per cent | **15 per cent** |
+| **§10.5.3A** | Sanction exception | `decision_date` | 1 March 2026 | *Did not exist* | **Sanctions prohibited if change increases award** |
+
+### Contradiction Resolution Logic
+
+Paragraph 2.2 of Amendment No. 2026-01 explicitly aligned §9.1.4 (14 days) with §4.3.2 (14 days). The decision engine (`decide.py`) was updated so that for claim/event dates on or after 1 March 2026, the `[!] CONTRADICTION DETECTED` flag is **automatically suppressed**, while remaining active for pre-amendment dates.
+
+### Spanning Claim Period Handling
+
+Per §5.3 of the amendment and §7.4.3 of the manual, claim periods straddling 1 March 2026 (e.g. Feb 20 to March 10) are detected via `parse_date_input()`. The CLI outputs a clear `[!] SPANNING CLAIM PERIOD DETECTED` notice informing the user that awards are apportioned across both pre- and post-amendment figures.
+
+
 

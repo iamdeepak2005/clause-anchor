@@ -55,4 +55,21 @@ Disclosure of AI tool usage in building clause-anchor.
 - Formulated failure mode analysis for manual cross-referencing gaps.
 - Ran end-to-end automated verification tests ensuring 100% pass rate.
 
+---
+
+## Phase 4 — Day-Two Amendment Handling (Amendment No. 2026-01)
+
+**AI tool used**: AI coding assistant for temporal module scaffolding and test suite expansion.
+
+**What it was used for:**
+- Writing initial dataclass structures for `clause_anchor/temporal.py`.
+- Expanding `tests/test_all.py` with Q11–Q16 test cases.
+
+**What I did independently:**
+- Analyzed Amendment No. 2026-01 line-by-line to map exact legal bases (`decision_date` vs `event_date`).
+- Designed the temporal resolution step architecture (`resolve_clause_for_context`) to avoid modifying retrieval or LLM composition logic.
+- Implemented contradiction resolution suppression logic for post-amendment dates.
+- Verified end-to-end claim date CLI functionality across pre-cutoff, post-cutoff, and spanning period queries.
+
+
 
