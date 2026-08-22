@@ -4,14 +4,22 @@ CLI entry point for clause-anchor.
 Usage:
     python -m clause_anchor "What is the income threshold for a household of 3?"
 
-This phase: prints the top matching clauses and their BM25 scores.
-Phase 2 will add answer generation and refusal logic.
+Takes a plain-language question, retrieves relevant clauses, decides
+whether to answer or refuse, and either generates a cited answer via
+the Gemini API or outputs a refusal with a next step.
 """
 
+import io
 import sys
 
+# Force UTF-8 output on Windows to handle section symbols and dashes
+if sys.stdout.encoding != "utf-8":
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+
 from clause_anchor.chunker import load_clauses
-from clause_anchor.config import POLICY_MANUAL_PATH, TOP_N_RESULTS
+from clause_anchor.compose import compose_answer, format_refusal
+from clause_anchor.config import GEMINI_API_KEY, POLICY_MANUAL_PATH, TOP_N_RESULTS
+from clause_anchor.decide import decide
 from clause_anchor.retriever import build_index
 
 
@@ -31,33 +39,59 @@ def main():
         sys.exit(1)
 
     # Parse and index
-    print(f"Loading policy manual from {POLICY_MANUAL_PATH}...")
     clauses = load_clauses(POLICY_MANUAL_PATH.parent)
-    print(f"Parsed {len(clauses)} clauses.")
-    print()
-
     index = build_index(clauses)
-    results = index.query(question, top_n=TOP_N_RESULTS)
 
-    # Display results
+    # Retrieve top matching clauses
+    top_matches = index.query(question, top_n=TOP_N_RESULTS)
+
+    # Decide: answer or refuse
+    decision = decide(top_matches)
+
+    # Output
+    print()
     print(f"Question: {question}")
-    print(f"Top {len(results)} matching clauses:")
     print("=" * 70)
 
-    for rank, result in enumerate(results, 1):
-        c = result.clause
-        print(f"\n  [{rank}] §{c.clause_id}  (score: {result.score:.2f})")
-        print(f"      Part {c.part_number}: {c.part_title}")
-        print(f"      Section {c.section_number}: {c.section_title}")
-        print(f"      ---")
-        # Show the clause text, indented
-        for line in c.text.split("\n"):
-            if line.strip():
-                print(f"      {line.strip()}")
+    if decision.should_answer:
+        # Show contradiction warning if detected
+        if decision.contradiction:
+            c = decision.contradiction
+            print()
+            print("[!] CONTRADICTION DETECTED")
+            print(f"    {c.description}")
+            print()
+
+        # Generate answer via Gemini
+        if not GEMINI_API_KEY:
+            print()
+            print("[!] GEMINI_API_KEY not set -- showing retrieved clauses only.")
+            print("    Set the key to get generated answers:")
+            print("    PowerShell: $env:GEMINI_API_KEY = \"your-key\"")
+            print()
+            _print_clauses(decision)
+        else:
+            answer = compose_answer(question, decision)
+            print()
+            print(answer)
+            print()
+            print("-" * 70)
+            print("Retrieved clauses (for verification):")
+            _print_clauses(decision)
+    else:
+        # Refuse
+        print()
+        print(format_refusal(decision))
 
     print()
-    print("=" * 70)
-    print("(Phase 1: retrieval only — answer generation comes in Phase 2)")
+
+
+def _print_clauses(decision):
+    """Print the retrieved clauses with scores for verification."""
+    for rank, sc in enumerate(decision.clauses, 1):
+        c = sc.clause
+        print(f"  [{rank}] S{c.clause_id}  (score: {sc.score:.2f})")
+        print(f"      Part {c.part_number}: {c.part_title} > {c.section_title}")
 
 
 if __name__ == "__main__":
