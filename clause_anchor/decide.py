@@ -13,20 +13,13 @@ Two checks happen here:
 
 import re
 from dataclasses import dataclass
+from datetime import date
 
 from clause_anchor.retriever import ScoredClause
+from clause_anchor.temporal import DateContext
 
 
 # --- Configurable threshold ---
-# A top-1 BM25 score below this means the manual probably doesn't cover
-# the question well enough to answer. See DECISIONS.md for how this was chosen.
-#
-# Reasoning: From score distribution analysis across answerable vs out-of-scope
-# questions, genuine matches score ≥ 3.5 and clearly off-topic questions score
-# < 1.0. We set the threshold at 1.5 to be conservative — borderline cases
-# pass through to the LLM, which has its own instruction to refuse if the
-# clauses don't actually answer the question. This means we only hard-refuse
-# at the retrieval stage when there's genuinely nothing relevant.
 RELEVANCE_THRESHOLD = 1.5
 
 
@@ -50,9 +43,7 @@ class Contradiction:
 
 # --- Contradiction detection ---
 
-# Patterns that indicate a specific numeric requirement. If two top clauses
-# specify different numbers for what looks like the same thing, that's a
-# potential contradiction.
+# Patterns that indicate a specific numeric requirement.
 NUMBER_PATTERN = re.compile(r"\*?\*?(\d+)\s+(calendar\s+days?|days?|weeks?|per\s+cent|months?)\*?\*?")
 
 
@@ -64,29 +55,24 @@ def _extract_numeric_requirements(text: str) -> list[tuple[str, str]]:
     return [(m.group(1), m.group(2).strip()) for m in NUMBER_PATTERN.finditer(text)]
 
 
-def _check_contradiction(top_clauses: list[ScoredClause]) -> Contradiction | None:
+def _check_contradiction(top_clauses: list[ScoredClause], ctx: DateContext | None = None) -> Contradiction | None:
     """
-    Check if any pair of top-scoring clauses contains conflicting numeric
-    requirements. This is deliberately simple: if two clauses both specify
-    a number of the same unit (e.g. "10 calendar days" vs "30 calendar days")
-    and they're both in the top results for the same query, flag it.
-
-    We only check the top few clauses — if a contradiction exists between
-    clause #1 and clause #47, it's not relevant to this query.
+    Check if any pair of top-scoring clauses contains conflicting numeric requirements.
+    
+    Under Amendment No. 2026-01 (effective 1 March 2026), the §4.3.2 vs §9.1.4
+    contradiction was explicitly resolved (both updated to 14 days).
+    Therefore, for claim/event dates on or after 2026-03-01, this conflict is resolved.
     """
-    # Only check clauses that scored meaningfully (above threshold)
     relevant = [sc for sc in top_clauses if sc.score >= RELEVANCE_THRESHOLD]
     if len(relevant) < 2:
         return None
 
-    # Extract numeric requirements from each clause
     clause_nums: list[tuple[ScoredClause, list[tuple[str, str]]]] = []
     for sc in relevant:
         nums = _extract_numeric_requirements(sc.clause.text)
         if nums:
             clause_nums.append((sc, nums))
 
-    # Compare pairs for conflicting numbers with the same unit
     for i in range(len(clause_nums)):
         for j in range(i + 1, len(clause_nums)):
             sc_a, nums_a = clause_nums[i]
@@ -94,14 +80,21 @@ def _check_contradiction(top_clauses: list[ScoredClause]) -> Contradiction | Non
 
             for num_a, unit_a in nums_a:
                 for num_b, unit_b in nums_b:
-                    # Normalize unit comparison (singular vs plural)
                     unit_a_norm = unit_a.rstrip("s").replace("calendar ", "").strip()
                     unit_b_norm = unit_b.rstrip("s").replace("calendar ", "").strip()
 
                     if unit_a_norm == unit_b_norm and num_a != num_b:
-                        # Same unit, different numbers — potential contradiction
-                        # But only flag it if the clauses seem to be about the
-                        # same topic (share a section or cross-reference each other)
+                        cid_a = sc_a.clause.clause_id
+                        cid_b = sc_b.clause.clause_id
+
+                        # On or after 1 March 2026, Amendment No. 2026-01 aligned §4.3.2 & §9.1.4 to 14 days
+                        if ctx:
+                            relevant_date = ctx.event_date if ctx.event_date else ctx.as_of_date
+                            if relevant_date >= date(2026, 3, 1):
+                                if (cid_a in ("4.3.2", "9.1.4")) and (cid_b in ("4.3.2", "9.1.4")):
+                                    # Resolved by amendment! Skip flagging
+                                    continue
+
                         if _clauses_related(sc_a, sc_b):
                             return Contradiction(
                                 clause_a=sc_a,
@@ -125,15 +118,12 @@ def _clauses_related(a: ScoredClause, b: ScoredClause) -> bool:
     a_text = a.clause.text
     b_text = b.clause.text
 
-    # Section numbers e.g. "4.3", "9.1"
     a_section = ".".join(a_id.split(".")[:2])
     b_section = ".".join(b_id.split(".")[:2])
 
-    # Same section = same topic
     if a_section == b_section:
         return True
 
-    # Explicit cross-reference check
     if f"§{a_section}" in b_text or f"§{b_section}" in a_text:
         return True
     if f"§{a_id}" in b_text or f"§{b_id}" in a_text:
@@ -142,14 +132,9 @@ def _clauses_related(a: ScoredClause, b: ScoredClause) -> bool:
     return False
 
 
-def decide(top_clauses: list[ScoredClause]) -> Decision:
+def decide(top_clauses: list[ScoredClause], ctx: DateContext | None = None) -> Decision:
     """
-    Given the retriever's top matches, decide: answer or refuse.
-
-    Logic:
-    1. If the best score is below the threshold, refuse — nothing relevant found.
-    2. If a contradiction is detected among top clauses, still answer but flag it.
-    3. Otherwise, answer normally.
+    Given the retriever's top matches and optional date context, decide: answer or refuse.
     """
     if not top_clauses or top_clauses[0].score < RELEVANCE_THRESHOLD:
         return Decision(
@@ -167,8 +152,8 @@ def decide(top_clauses: list[ScoredClause]) -> Decision:
             ),
         )
 
-    # Check for contradictions among top results
-    contradiction = _check_contradiction(top_clauses)
+    # Check for contradictions among top results given date context
+    contradiction = _check_contradiction(top_clauses, ctx=ctx)
 
     return Decision(
         should_answer=True,
