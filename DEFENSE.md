@@ -106,6 +106,22 @@ This playbook prepares the author for technical questioning during live panel ev
 
 ---
 
+### Q9: "Why did you choose Python, `google-genai` SDK, and `gemini-3.6-flash` over other models or frameworks?"
+* **Answer**: 
+  1. **Python (3.10-3.12)**: Provides native standard library tools (`re`, `dataclasses`, `json`, `pathlib`) for deterministic regex parsing and string verification with zero compilation delay and cross-platform compatibility.
+  2. **Google GenAI SDK (`google-genai`)**: Uses the modern official Google SDK (`from google import genai`) with native structured JSON schema enforcement (`response_mime_type="application/json"`), ensuring stable JSON parsing.
+  3. **`gemini-3.6-flash`**: Offers free-tier accessibility (complying with hackathon zero-paid-license requirements), sub-second inference latency (~800ms), and instruction-following capability for sentence-level attribution parsing.
+
+---
+
+### Q10: "Why build a terminal-based Rich CLI instead of a Web UI (React/Next.js/Streamlit)?"
+* **Answer**: 
+  1. **Zero-Dependency Setup**: Eliminates Node.js runtime overhead, npm installs, local port conflicts, and browser launch latency.
+  2. **Headless Scriptability & Auditability**: Enables single-command execution of the 25-question benchmark suite (`--run-tests`) and policy gap audit reporting (`--gap-report`) directly in terminal and automated test environments.
+  3. **Visual Excellence in Terminal**: The `rich` library renders color-coded status panels (Green for Grounded, Orange for Partial, Red for Refusal, Yellow for Contradictions, Magenta for Spanning) and status spinners for a premium user experience.
+
+---
+
 ## 📊 Verification & Evaluation Metrics
 
 | Metric | Target | Actual | Status |
