@@ -20,6 +20,7 @@ class GapDiagnosis:
     closest_clause_topic: str
     gap_description: str
     hypothetical_resolving_clause: str
+    refusal_reason_code: str = "NO_RELEVANT_CLAUSE"  # NO_RELEVANT_CLAUSE | AMBIGUOUS_LANGUAGE | CONFLICTING_CLAUSES | TEMPORAL_UNCERTAINTY | MISSING_REQUIRED_DATE | PARTIAL_EVIDENCE
 
     def to_dict(self) -> dict:
         return {
@@ -27,13 +28,15 @@ class GapDiagnosis:
             "closest_clause_topic": self.closest_clause_topic,
             "gap_description": self.gap_description,
             "hypothetical_resolving_clause": self.hypothetical_resolving_clause,
+            "refusal_reason_code": self.refusal_reason_code,
         }
 
 
 def diagnose_gap(
     question: str,
     near_miss_clauses: List[Clause],
-    claim_date: Optional[str] = None
+    claim_date: Optional[str] = None,
+    reason_code: Optional[str] = None
 ) -> GapDiagnosis:
     """
     Analyzes a refused question against near-miss candidate clauses to produce
@@ -46,12 +49,24 @@ def diagnose_gap(
         if near_miss_clauses else "General Policy Manual Scope"
     )
 
+    # Classify refusal reason code if not explicitly provided
+    if not reason_code:
+        if not near_miss_clauses:
+            reason_code = "NO_RELEVANT_CLAUSE"
+        elif "date" in question.lower() and not claim_date:
+            reason_code = "MISSING_REQUIRED_DATE"
+        elif "span" in question.lower() or ":" in (claim_date or ""):
+            reason_code = "TEMPORAL_UNCERTAINTY"
+        else:
+            reason_code = "PARTIAL_EVIDENCE"
+
     if not GEMINI_API_KEY:
         return GapDiagnosis(
             closest_clause_id=closest_clause_id,
             closest_clause_topic=closest_clause_topic,
             gap_description=f"The policy manual does not contain provisions governing '{question}'.",
-            hypothetical_resolving_clause=f"An amendment under {closest_clause_id} explicitly establishing rules for {question}."
+            hypothetical_resolving_clause=f"An amendment under {closest_clause_id} explicitly establishing rules for {question}.",
+            refusal_reason_code=reason_code
         )
 
     context_str = ""
@@ -107,12 +122,14 @@ Respond ONLY with valid JSON following this exact schema:
             closest_clause_id=data.get("closest_clause_id", closest_clause_id),
             closest_clause_topic=data.get("closest_clause_topic", closest_clause_topic),
             gap_description=data.get("gap_description", "The policy manual lacks explicit rules covering this query."),
-            hypothetical_resolving_clause=data.get("hypothetical_resolving_clause", "Addition of an explicit clause governing this scenario.")
+            hypothetical_resolving_clause=data.get("hypothetical_resolving_clause", "Addition of an explicit clause governing this scenario."),
+            refusal_reason_code=reason_code
         )
     except Exception as e:
         return GapDiagnosis(
             closest_clause_id=closest_clause_id,
             closest_clause_topic=closest_clause_topic,
             gap_description=f"Manual lacks explicit provisions for '{question}'.",
-            hypothetical_resolving_clause=f"A specific clause under {closest_clause_id} defining terms for '{question}'."
+            hypothetical_resolving_clause=f"A specific clause under {closest_clause_id} defining terms for '{question}'.",
+            refusal_reason_code=reason_code
         )

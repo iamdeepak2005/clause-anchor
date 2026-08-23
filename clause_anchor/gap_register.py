@@ -31,6 +31,7 @@ def log_gap(
         "closest_clause_topic": diagnosis.closest_clause_topic,
         "gap_description": diagnosis.gap_description,
         "hypothetical_resolving_clause": diagnosis.hypothetical_resolving_clause,
+        "refusal_reason_code": getattr(diagnosis, "refusal_reason_code", "NO_RELEVANT_CLAUSE"),
     }
 
     try:
@@ -63,7 +64,7 @@ def get_gap_entries() -> List[Dict]:
 
 def summarize_register():
     """
-    Prints a formatted Rich table summarizing all logged policy gaps.
+    Prints a formatted Rich table summarizing all logged policy gaps grouped by refusal reason code.
     """
     from rich.console import Console
     from rich.table import Table
@@ -90,18 +91,36 @@ def summarize_register():
     )
 
     table.add_column("#", style="dim", width=4)
-    table.add_column("Date Logged / Claim", style="cyan", width=18)
+    table.add_column("Reason Code", style="bold red", width=22)
     table.add_column("Refused Question", style="white", width=30)
     table.add_column("Closest Provision", style="yellow", width=16)
     table.add_column("Policy Gap Description", style="red", width=35)
 
+    code_counts = {}
+
     for idx, entry in enumerate(entries, 1):
+        code = entry.get("refusal_reason_code", "NO_RELEVANT_CLAUSE")
+        code_counts[code] = code_counts.get(code, 0) + 1
         table.add_row(
             str(idx),
-            f"{entry.get('timestamp', '')[:10]}\n({entry.get('claim_date', 'Default')})",
+            f"[bold red]{code}[/bold red]",
             entry.get("question", ""),
             f"{entry.get('closest_clause_id', '')}\n[dim]{entry.get('closest_clause_topic', '')}[/dim]",
             entry.get("gap_description", "")
         )
 
     console.print(table)
+
+    # Grouping Summary Table
+    summary_table = Table(
+        title="📊 Refusal Reason Taxonomy Breakdown",
+        border_style="cyan",
+        header_style="bold yellow"
+    )
+    summary_table.add_column("Reason Code Taxonomy", style="bold white")
+    summary_table.add_column("Count", style="bold green", justify="right")
+
+    for code, count in code_counts.items():
+        summary_table.add_row(code, str(count))
+
+    console.print(summary_table)
