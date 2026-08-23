@@ -4,8 +4,9 @@
 [![License](https://img.shields.io/badge/license-MIT-green)]()
 [![Build Status](https://img.shields.io/badge/tests-16%2F16%20passed%20(100%25)-success)]()
 [![LLM Engine](https://img.shields.io/badge/LLM-Gemini%203.6%20Flash-orange)](https://aistudio.google.com/)
+[![UI](https://img.shields.io/badge/CLI-Rich%20Terminal-purple)](https://github.com/Textualize/rich)
 
-A deterministic, grounded, citation-based policy manual RAG assistant built for the **Calder County Household Support Program (HSP)**. It resolves policy queries by citing exact section clauses (`§N.M.P`), detects internal policy contradictions, handles legislative amendments dynamically under **Amendment No. 2026-01**, and enforces a strict two-stage refusal mechanism when queries exceed policy scope.
+A deterministic, grounded, citation-based policy manual RAG assistant built for the **Calder County Household Support Program (HSP)**. It answers questions using exact clause references (`§N.M.P`), detects internal policy contradictions, handles legislative amendments dynamically under **Amendment No. 2026-01**, and enforces a strict two-stage refusal mechanism when queries exceed policy scope.
 
 > [!IMPORTANT]
 > **Key Architecture Guarantee:** `clause-anchor` never hallucinates policy rules. If a query is outside the scope of `policy-manual.md` or unresolvable, the engine skips generation or instructs the user to contact district supervisors, citing exact administrative contacts.
@@ -32,79 +33,183 @@ graph TD
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Complete Step-by-Step Setup Guide
 
-### 1. Prerequisites
-* **Python 3.10+** (Python 3.12 recommended)
-* **Google Gemini API Key** (Free tier is sufficient). Obtain one from [Google AI Studio](https://aistudio.google.com/apikey).
+Follow these exact steps to set up and run `clause-anchor` from a clean clone:
 
-### 2. Installation & Setup
+### Step 1: Prerequisites Check
+Ensure you have **Python 3.10 or later** installed (Python 3.12 recommended):
 ```bash
-# Clone the repository
+python --version
+# or
+py -3.12 --version
+```
+
+### Step 2: Clone the Repository & Create Virtual Environment
+```bash
+# 1. Clone the repository
 git clone https://github.com/iamdeepak2005/clause-anchor.git
 cd clause-anchor
 
-# Install lightweight dependencies
-pip install -r requirements.txt
+# 2. Create a virtual environment (Recommended)
+python -m venv venv
 
-# Set your Gemini API key
-# Windows (PowerShell):
-$env:GEMINI_API_KEY = "your_actual_api_key_here"
+# 3. Activate the virtual environment:
+# On Windows (PowerShell):
+.\venv\Scripts\Activate.ps1
 
-# Linux / macOS:
-export GEMINI_API_KEY="your_actual_api_key_here"
+# On Windows (Command Prompt - CMD):
+.\venv\Scripts\activate.bat
+
+# On Linux / macOS:
+source venv/bin/activate
 ```
 
+### Step 3: Install Dependencies
+Install the required dependencies (`google-genai` for LLM capabilities, `rich` for terminal UI):
+```bash
+pip install -r requirements.txt
+```
+
+### Step 4: Configure Your Gemini API Key
+Obtain a free-tier API key from [Google AI Studio](https://aistudio.google.com/apikey). Set it in your terminal environment:
+
+- **Windows PowerShell:**
+  ```powershell
+  $env:GEMINI_API_KEY = "your_actual_api_key_here"
+  ```
+- **Windows Command Prompt (CMD):**
+  ```cmd
+  set GEMINI_API_KEY=your_actual_api_key_here
+  ```
+- **Linux / macOS:**
+  ```bash
+  export GEMINI_API_KEY="your_actual_api_key_here"
+  ```
+
 > [!NOTE]
-> If `GEMINI_API_KEY` is not set in your environment, the system gracefully falls back to displaying top retrieved and resolved policy clauses without crashing.
+> If `GEMINI_API_KEY` is not set, `clause-anchor` will still run locally! It retrieves and resolves relevant policy clauses, displays their scores, and notifies you that LLM composition was skipped due to the missing key.
 
 ---
 
-## 🖥️ Usage Modes
+## 🎨 How to Use the Rich Terminal CLI
 
-`clause-anchor` provides three terminal execution modes:
+`clause-anchor` features a terminal interface built with [Rich](https://github.com/Textualize/rich) featuring visual color panels, tables, status spinners, and command history.
 
-| Mode | Command | Description |
-|:---|:---|:---|
-| **Interactive Session** | `py -3.12 -m clause_anchor` | Persistent interactive loop with date memory, Rich panels, and startup banner. Ideal for live demos. |
-| **One-Off Query** | `py -3.12 -m clause_anchor "<question>" --date <date>` | Scriptable CLI execution returning cited answers or structured refusals for a specific claim date. |
-| **Automated Verification** | `py -3.12 -m clause_anchor --run-tests` | Executes the complete 16-question evaluation benchmark (Q1–Q16) and renders a Rich summary table. |
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                            Welcome to Clause-Anchor                          │
+│ Clause-Anchor Policy Assistant (Calder County HSP)                           │
+│ Citation-Based RAG & Temporal Policy Resolution Engine                       │
+│                                                                              │
+│ • Interactive Mode: Enter claim dates and policy questions.                  │
+│ • Press Enter on date prompt to reuse previous date (defaults to today).     │
+│ • Type exit or quit at any prompt to exit.                                   │
+│ • Run with --run-tests for automated verification suite.                     │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
 
-### Command Examples
+---
 
-#### 1. Interactive Session Mode
+### 1. Interactive Session Mode (Recommended for Demos & Panel Defense)
+
+Launch an interactive, continuous session by running the module with no arguments:
+
 ```bash
+python -m clause_anchor
+# or
 py -3.12 -m clause_anchor
 ```
 
-#### 2. Pre-Amendment vs Post-Amendment Queries (Amendment No. 2026-01)
+#### Interactive Workflow:
+1. **Startup Banner**: Displays session commands and active configuration.
+2. **Claim Date Prompt (`Claim Date [press Enter for 'YYYY-MM-DD']`)**:
+   - Press **Enter** to default to today's date, or keep the previously entered date.
+   - Enter a specific date (e.g. `2026-02-15` or `2026-03-15`).
+   - Enter a date range for spanning claims (e.g. `2026-02-20:2026-03-10`).
+3. **Policy Question Prompt (`Policy Question`)**:
+   - Type any question about the policy manual.
+   - Use **Up / Down Arrow Keys** to scroll through your session question history.
+4. **Exit Session**: Type `exit` or `quit` at any prompt to end the session.
+
+---
+
+### 2. Understanding the Terminal UI Visual Palette
+
+The Rich CLI uses distinct color coding and panels so you can interpret system decisions at a glance:
+
+| Visual Element | Terminal Color | Meaning & Trigger Condition |
+|:---|:---|:---|
+| 🟦 **Startup Banner** | **Blue Panel** | System initialization, usage guide, and interactive mode controls. |
+| 🟩 **Grounded Answer** | **Green Panel** | Successful response generated by Gemini 3.6 Flash citing exact `§` clauses. |
+| 🟥 **Out-of-Scope Refusal** | **Red Panel** | Question is unresolvable or outside manual scope; provides district supervisor contact guidance. |
+| 🟨 **Policy Contradiction** | **Yellow Panel** | Flags conflicting rules (e.g. §4.3.2 [10 days] vs §9.1.4 [30 days] for pre-March 1, 2026 dates). |
+| 🟪 **Spanning Period Notice** | **Magenta Panel** | Claim spans 1 March 2026 cutoff; warns that awards are daily-apportioned under §7.4.3. |
+| 🩵 **Retrieved Clauses Table** | **Cyan Table** | Ranks top 5 candidate clauses with exact BM25 similarity scores, Part numbers, and Section titles. |
+| 🌀 **Status Spinner** | **Animated Cyan Dots** | Displays `"Searching policy manual & resolving temporal rules..."` during retrieval and API calls. |
+
+---
+
+### 3. One-Off Command Mode (Scriptable Execution)
+
+You can also run one-off commands directly from your terminal by passing the question as arguments:
+
+#### A. Standard Policy Query (Defaults to today's date)
 ```bash
-# Pre-amendment threshold (Returns $2,410 for HH of 4)
+py -3.12 -m clause_anchor "What is the monthly income threshold for a household of 4 people?"
+```
+
+#### B. Querying Pre-Amendment Rules (Before 1 March 2026)
+```bash
+# Returns pre-amendment threshold ($2,410/month for HH of 4)
 py -3.12 -m clause_anchor "What is the monthly income threshold for a household of 4 people?" --date 2026-02-15
 
-# Post-amendment threshold (Returns $2,500 for HH of 4 under Amendment No. 2026-01)
-py -3.12 -m clause_anchor "What is the monthly income threshold for a household of 4 people?" --date 2026-03-15
-```
-
-#### 3. Handling Policy Contradictions & Resolution
-```bash
-# Pre-amendment (Flags conflict between §4.3.2 [10 days] and §9.1.4 [30 days])
+# Triggers yellow CONTRADICTION panel (§4.3.2 10 days vs §9.1.4 30 days)
 py -3.12 -m clause_anchor "How many days does a recipient have to report a change in income?" --date 2026-02-15
-
-# Post-amendment (Contradiction RESOLVED to 14 days per Amendment No. 2026-01)
-py -3.12 -m clause_anchor "How many days does a recipient have to report a change in income?" --date 2026-03-15
 ```
 
-#### 4. Spanning Claim Period Apportionment
+#### C. Querying Post-Amendment Rules (After 1 March 2026)
 ```bash
-# Claim period straddling 1 March 2026 cutoff (Triggers §7.4.3 apportionment notice)
+# Returns post-amendment threshold ($2,500/month under Amendment No. 2026-01)
+py -3.12 -m clause_anchor "What is the monthly income threshold for a household of 4 people?" --date 2026-03-15
+
+# Contradiction RESOLVED (both §4.3.2 and §9.1.4 state 14 calendar days)
+py -3.12 -m clause_anchor "How many days does a recipient have to report a change in income?" --date 2026-03-15
+
+# Brand-new rule (§10.5.3A) prohibiting sanctions if failure to report increases award
+py -3.12 -m clause_anchor "Can a sanction be imposed if failure to report would have increased the award?" --date 2026-03-15
+```
+
+#### D. Spanning Claim Period Query (Straddling 1 March 2026)
+```bash
+# Triggers magenta SPANNING PERIOD panel explaining §7.4.3 daily apportionment
 py -3.12 -m clause_anchor "What rules apply for a claim period?" --date 2026-02-20:2026-03-10
 ```
 
-#### 5. Running the 16-Question Automated Verification Suite
+---
+
+### 4. Automated Verification Test Suite Mode (`--run-tests` / `-t`)
+
+To verify all 16 evaluation benchmarks (Q1–Q16) instantly without typing questions manually:
+
 ```bash
 py -3.12 -m clause_anchor --run-tests
+# or short flag:
+py -3.12 -m clause_anchor -t
 ```
+
+**Output**: Renders a formatted Rich table showing Question ID, Category, Top Match Clause, Date Context, Detected Flags (Contradiction/Spanning), and Pass/Fail Status, ending with a **100% PASS SUMMARY**.
+
+---
+
+## 🛠️ CLI Flags Reference
+
+| Flag | Short | Parameter | Description |
+|:---|:---|:---|:---|
+| `[question]` | None | String | The policy question to ask (optional; omitted launches interactive mode). |
+| `--date` | `-d` | `YYYY-MM-DD` or `YYYY-MM-DD:YYYY-MM-DD` | Claim or as-of date for temporal policy resolution. |
+| `--run-tests` | `-t` | None | Executes the automated 16-question verification test suite and exits. |
+| `--help` | `-h` | None | Displays the CLI help message and command options. |
 
 ---
 
@@ -117,7 +222,7 @@ clause-anchor/
 │   └── Amendment No. 2026-01.md # Day-two legislative amendment (effective 1 March 2026)
 ├── clause_anchor/
 │   ├── __init__.py
-│   ├── __main__.py             # CLI pipeline entry point, Rich formatting & interactive loop
+│   ├── __main__.py             # CLI entry point, Rich formatting & interactive session loop
 │   ├── chunker.py              # Clause-boundary markdown parser (§-level chunks)
 │   ├── config.py               # Settings & API key configuration
 │   ├── decide.py               # Decision engine (thresholding & contradiction detection)
@@ -134,17 +239,6 @@ clause-anchor/
 ├── requirements.txt            # Python dependencies (google-genai, rich)
 └── README.md
 ```
-
----
-
-## ⚙️ Core Engineering Principles
-
-1. **Clause-Boundary Chunking**: The manual is parsed into 148 atomic, self-contained clause objects based on `§Part.Section.Paragraph` headers (e.g. `§4.3.2`). Sub-lists `(a)`, `(b)` and tables remain attached to their parent clause.
-2. **Transparent BM25 Retrieval**: Uses term-frequency (TF) and inverse document frequency (IDF) to score clause relevance without opaque vector embedding projections.
-3. **Temporal Policy Engine**: Dynamically resolves modified clause values based on `decision_date` (§5.1) or `event_date` (§5.2) legal bases under Amendment No. 2026-01.
-4. **Two-Stage Refusal Protection**:
-   - **Stage 1 (Retrieval Gate)**: If top match score is `< 1.5`, the system refuses immediately without making an LLM API call.
-   - **Stage 2 (Grounding Gate)**: When matches pass Stage 1, Gemini 3.6 Flash executes with `temperature=0.1` under strict system prompt instructions to cite `§` clauses or refuse if information is missing.
 
 ---
 
