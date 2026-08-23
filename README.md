@@ -13,6 +13,27 @@ A deterministic, grounded, citation-based policy manual RAG assistant built for 
 
 ---
 
+## 🏛️ Logical System Architecture
+
+The pipeline processes user questions through a multi-stage deterministic workflow before passing context to **Gemini 3.6 Flash** (with automatic fallback cascade to `gemini-3.5-flash` $\rightarrow$ `gemini-2.5-flash`):
+
+```mermaid
+graph TD
+    A["User Query<br>(Optional --date YYYY-MM-DD)"] --> B["BM25 Keyword Search Engine<br>(clause_anchor/retriever.py)"]
+    B -->|"Top-5 Scored Clauses"| C["Temporal Resolution Engine<br>(clause_anchor/temporal.py)"]
+    C -->|"Resolves rules for claim date vs cutoff"| D["Decision & Contradiction Engine<br>(clause_anchor/decide.py)"]
+    
+    D -->|"Score < 1.5 (Off-topic)"| E["Stage 1 Refusal & Taxonomy Categorization<br>(Skip LLM, log to gap_register.jsonl)"]
+    D -->|"Score >= 1.5"| F{"Contradiction Check"}
+    F -->|"Pre-March 1, 2026 (§4.3.2 vs §9.1.4)"| G["Flag Policy Contradiction Notice"]
+    F -->|"Aligned / Post-March 1"| H["Gemini 3.6 Flash Structured Composer<br>(clause_anchor/compose.py)"]
+    G --> H
+    H --> I["Sentence & Claim Verification Firewall<br>(verify_sentence_grounding)"]
+    I -->|"Verified / Partial / Refusal"| J["Render UI / Rich Terminal Output"]
+```
+
+---
+
 ## 🏗️ Complete 7-Phase Architecture Roadmap (Phases 1 – 7)
 
 `clause-anchor` was engineered sequentially across 7 distinct implementation phases to ensure complete determinism, auditability, and resilience:
