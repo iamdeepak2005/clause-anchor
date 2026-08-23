@@ -132,7 +132,7 @@ def run_pipeline(question: str, date_str: str | None, index, clauses) -> None:
             console.print(Panel("[bold red]GEMINI_API_KEY not set.[/bold red] Showing retrieved clauses only.", border_style="red"))
             _print_clauses_rich(decision)
         elif structured_ans:
-            # Sentence-level attribution rendering
+            # Sentence & Claim-level attribution rendering
             rendered_lines = []
             for s in structured_ans.sentences:
                 cids_str = f" [{' '.join(s.clause_ids)}]" if s.clause_ids else ""
@@ -143,6 +143,13 @@ def run_pipeline(question: str, date_str: str | None, index, clauses) -> None:
                     rendered_lines.append(f"[bold yellow]⚠ {s.text}[/bold yellow][dim yellow]{cids_str} — [FLAGGED: LLM claimed clause but text does not support{reason}][/dim yellow]")
                 else:  # UNGROUNDED
                     rendered_lines.append(f"[bold red]✗ {s.text}[/bold red] [dim red][UNGROUNDED CLAIM][/dim red]")
+
+                # Render sub-claims if multiple claims exist in the sentence
+                if len(s.claims) > 1:
+                    for idx, c in enumerate(s.claims, 1):
+                        c_symbol = "  ├─ Claim" if idx < len(s.claims) else "  └─ Claim"
+                        c_status = f"[green]✓ Verified[/green]" if c.verification_status == "VERIFIED_GROUNDED" else f"[yellow]⚠ {c.verification_status}[/yellow]"
+                        rendered_lines.append(f"  [dim cyan]{c_symbol} {idx}: {c.text} ({c_status})[/dim cyan]")
 
             ans_body = "\n\n".join(rendered_lines)
             summary_line = f"\n\n[dim]─── Sentence Verification: [bold green]{structured_ans.verified_count}/{len(structured_ans.sentences)} verified grounded[/bold green], [bold yellow]{structured_ans.unverified_count} unverified[/bold yellow], [bold red]{structured_ans.ungrounded_count} ungrounded[/bold red] ───[/dim]"

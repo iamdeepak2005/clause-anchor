@@ -29,12 +29,22 @@ MODEL_NAME = PRIMARY_MODEL
 
 
 @dataclass
+class ClaimAttribution:
+    text: str
+    clause_ids: List[str]
+    claims_grounded: bool
+    verification_status: str  # "VERIFIED_GROUNDED" | "UNVERIFIED_GROUNDED" | "UNGROUNDED"
+    unverified_reason: Optional[str] = None
+
+
+@dataclass
 class SentenceAttribution:
     text: str
     clause_ids: List[str]
     claims_grounded: bool
     verification_status: str  # "VERIFIED_GROUNDED" | "UNVERIFIED_GROUNDED" | "UNGROUNDED"
     unverified_reason: Optional[str] = None
+    claims: List[ClaimAttribution] = field(default_factory=list)
 
 
 @dataclass
@@ -121,34 +131,60 @@ def verify_sentence_grounding(
         if c.clause_id in clean_cids or f"§{c.clause_id}" in clause_ids
     ]
 
-    if not matched_clauses:
-        return SentenceAttribution(
-            text=text,
-            clause_ids=clause_ids,
-            claims_grounded=True,
-            verification_status="UNVERIFIED_GROUNDED",
-            unverified_reason=f"Cited clause {clause_ids} not found in retrieved context."
-        )
-
     combined_clause_text = "\n".join([c.text for c in matched_clauses])
     raw_nums = re.findall(r"\$?\d+(?:,\d+)*(?:\.\d+)?", text)
 
-    for num in raw_nums:
-        clean_num = num.replace("$", "").replace(",", "")
-        if clean_num not in combined_clause_text and num not in combined_clause_text:
-            return SentenceAttribution(
-                text=text,
+    # Extract claim-level attributions
+    claims_list: List[ClaimAttribution] = []
+    # Split text into sub-clause claims by semicolons or major clauses
+    sub_chunks = [sc.strip() for sc in re.split(r";|\b(?:subject to|provided that)\b", text, flags=re.IGNORECASE) if sc.strip()]
+    
+    overall_status_val = "VERIFIED_GROUNDED"
+    overall_reason = None
+
+    if not claims_grounded or not clause_ids:
+        overall_status_val = "UNGROUNDED"
+    elif not matched_clauses:
+        overall_status_val = "UNVERIFIED_GROUNDED"
+        overall_reason = f"Cited clause {clause_ids} not found in retrieved context."
+    else:
+        for num in raw_nums:
+            clean_num = num.replace("$", "").replace(",", "")
+            if clean_num not in combined_clause_text and num not in combined_clause_text:
+                overall_status_val = "UNVERIFIED_GROUNDED"
+                overall_reason = f"Term/number '{num}' not present in clause text for {clause_ids}."
+                break
+
+    for chunk in (sub_chunks if len(sub_chunks) > 1 else [text]):
+        chunk_nums = re.findall(r"\$?\d+(?:,\d+)*(?:\.\d+)?", chunk)
+        c_status = overall_status_val
+        c_reason = overall_reason
+        
+        if matched_clauses:
+            for n in chunk_nums:
+                cn = n.replace("$", "").replace(",", "")
+                if cn not in combined_clause_text and n not in combined_clause_text:
+                    c_status = "UNVERIFIED_GROUNDED"
+                    c_reason = f"Term/number '{n}' not present in clause text."
+                    break
+
+        claims_list.append(
+            ClaimAttribution(
+                text=chunk,
                 clause_ids=clause_ids,
-                claims_grounded=True,
-                verification_status="UNVERIFIED_GROUNDED",
-                unverified_reason=f"Term/number '{num}' not present in clause text for {clause_ids}."
+                claims_grounded=claims_grounded,
+                verification_status=c_status,
+                unverified_reason=c_reason
             )
+        )
 
     return SentenceAttribution(
         text=text,
         clause_ids=clause_ids,
-        claims_grounded=True,
-        verification_status="VERIFIED_GROUNDED"
+        claims_grounded=claims_grounded,
+        verification_status=overall_status_val,
+        unverified_reason=overall_reason,
+        claims=claims_list
     )
 
 
