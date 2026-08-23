@@ -88,6 +88,10 @@ Obtain a free-tier API key from [Google AI Studio](https://aistudio.google.com/a
   export GEMINI_API_KEY="your_actual_api_key_here"
   ```
 
+> [!TIP]
+> **Gemini API Key Requirement for Judges & Evaluators:**
+> As specified in the hackathon guidelines, participants use their own Gemini API keys (no paid software licenses are required). Judges evaluating this project can set their key (or the provided evaluation key `AQ.Ab8RN...`) in their terminal session prior to running queries or automated tests.
+
 ---
 
 ## 🖥️ How to Use the Rich CLI
