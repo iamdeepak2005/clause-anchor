@@ -1,5 +1,5 @@
 """
-CLI entry point for clause-anchor (Phase 5 Polish).
+CLI entry point for clause-anchor (Phase 6 Diagnostic Engine).
 
 Usages:
     Interactive Session Mode:
@@ -11,6 +11,9 @@ Usages:
 
     Automated Test Runner Mode:
         python -m clause_anchor --run-tests
+
+    Policy Gap Audit Report:
+        python -m clause_anchor --gap-report
 """
 
 import argparse
@@ -47,9 +50,10 @@ from rich.rule import Rule
 from rich.table import Table
 
 from clause_anchor.chunker import load_clauses
-from clause_anchor.compose import compose_answer, format_refusal
+from clause_anchor.compose import compose_answer, format_refusal, StructuredAnswer
 from clause_anchor.config import GEMINI_API_KEY, POLICY_MANUAL_PATH, TOP_N_RESULTS
 from clause_anchor.decide import decide
+from clause_anchor.gap_register import summarize_register
 from clause_anchor.retriever import ScoredClause, build_index
 from clause_anchor.temporal import parse_date_input, resolve_clause_for_context
 
@@ -57,16 +61,17 @@ console = Console()
 
 
 def print_startup_banner():
-    """Print the Phase 5 interactive mode startup banner."""
+    """Print the Phase 6 interactive mode startup banner."""
     banner_text = (
         "[bold cyan]Clause-Anchor Policy Assistant[/bold cyan] (Calder County HSP)\n"
-        "[dim]Citation-Based RAG & Temporal Policy Resolution Engine[/dim]\n\n"
+        "[dim]Sentence-Level Attribution & Diagnostic Refusal Engine[/dim]\n\n"
         "• [bold green]Interactive Mode:[/] Enter claim dates and policy questions.\n"
         "• Press [bold yellow]Enter[/] on date prompt to reuse previous date (defaults to today).\n"
         "• Type [bold red]exit[/] or [bold red]quit[/] at any prompt to exit.\n"
-        "• Run with [bold yellow]--run-tests[/] for automated verification suite."
+        "• Run with [bold yellow]--run-tests[/] for 20-question verification suite.\n"
+        "• Run with [bold magenta]--gap-report[/] for policy gap audit table."
     )
-    console.print(Panel(banner_text, title="[bold blue]Welcome to Clause-Anchor[/bold blue]", border_style="blue"))
+    console.print(Panel(banner_text, title="[bold blue]Welcome to Clause-Anchor (Phase 6)[/bold blue]", border_style="blue"))
 
 
 def run_pipeline(question: str, date_str: str | None, index, clauses) -> None:
@@ -93,11 +98,11 @@ def run_pipeline(question: str, date_str: str | None, index, clauses) -> None:
             if note:
                 resolution_notes.append(note)
 
-        decision = decide(resolved_matches, ctx=ctx)
+        decision = decide(resolved_matches, ctx=ctx, question=question)
 
-        answer_text = None
+        structured_ans: StructuredAnswer | None = None
         if decision.should_answer and GEMINI_API_KEY:
-            answer_text = compose_answer(question, decision)
+            structured_ans = compose_answer(question, decision, claim_date=date_str or ctx.as_of_date.isoformat())
 
     # Render results with rich formatting
     console.print()
@@ -126,13 +131,45 @@ def run_pipeline(question: str, date_str: str | None, index, clauses) -> None:
         if not GEMINI_API_KEY:
             console.print(Panel("[bold red]GEMINI_API_KEY not set.[/bold red] Showing retrieved clauses only.", border_style="red"))
             _print_clauses_rich(decision)
-        else:
-            console.print(Panel(Markdown(answer_text), border_style="green", title="[bold green]Grounded Answer[/bold green]"))
+        elif structured_ans:
+            # Sentence-level attribution rendering
+            rendered_lines = []
+            for s in structured_ans.sentences:
+                cids_str = f" [{' '.join(s.clause_ids)}]" if s.clause_ids else ""
+                if s.verification_status == "VERIFIED_GROUNDED":
+                    rendered_lines.append(f"[bold green]✓ {s.text}[/bold green][dim cyan]{cids_str}[/dim cyan]")
+                elif s.verification_status == "UNVERIFIED_GROUNDED":
+                    reason = f" ({s.unverified_reason})" if s.unverified_reason else ""
+                    rendered_lines.append(f"[bold yellow]⚠ {s.text}[/bold yellow][dim yellow]{cids_str} — [FLAGGED: LLM claimed clause but text does not support{reason}][/dim yellow]")
+                else:  # UNGROUNDED
+                    rendered_lines.append(f"[bold red]✗ {s.text}[/bold red] [dim red][UNGROUNDED CLAIM][/dim red]")
+
+            ans_body = "\n\n".join(rendered_lines)
+            summary_line = f"\n\n[dim]─── Sentence Verification: [bold green]{structured_ans.verified_count}/{len(structured_ans.sentences)} verified grounded[/bold green], [bold yellow]{structured_ans.unverified_count} unverified[/bold yellow], [bold red]{structured_ans.ungrounded_count} ungrounded[/bold red] ───[/dim]"
+            ans_body += summary_line
+
+            # Panel style selection based on overall_status
+            if structured_ans.overall_status == "PARTIALLY_SUPPORTED":
+                panel_title = "[bold dark_orange]PARTIALLY SUPPORTED POLICY ANSWER[/bold dark_orange]"
+                border_col = "dark_orange"
+            elif structured_ans.overall_status == "CONFLICT":
+                panel_title = "[bold yellow]CONFLICTING POLICY ANSWER[/bold yellow]"
+                border_col = "yellow"
+            elif structured_ans.overall_status == "NOT_COVERED":
+                panel_title = "[bold red]🔴 NOT COVERED FROM POLICY MANUAL[/bold red]"
+                border_col = "red"
+                ref_text = format_refusal(decision, structured_ans.gap_diagnosis)
+                ans_body = ref_text
+            else:
+                panel_title = "[bold green]VERIFIED GROUNDED POLICY ANSWER[/bold green]"
+                border_col = "green"
+
+            console.print(Panel(ans_body, border_style=border_col, title=panel_title))
             console.print(Rule("[dim]Retrieved & Resolved Clauses[/dim]"))
             _print_clauses_rich(decision)
     else:
-        refusal_msg = format_refusal(decision)
-        console.print(Panel(refusal_msg, border_style="red", title="[bold red]Out-of-Scope Refusal[/bold red]"))
+        refusal_msg = format_refusal(decision, decision.gap_diagnosis)
+        console.print(Panel(refusal_msg, border_style="red", title="[bold red]🔴 Out-of-Scope Diagnostic Refusal[/bold red]"))
 
     console.print()
 
@@ -190,14 +227,14 @@ def run_interactive_loop(index, clauses):
 
 
 def run_tests_cmd():
-    """Run built-in automated test suite and print Rich summary table."""
+    """Run built-in automated test suite (Q1-Q20) and print Rich summary table."""
     from clause_anchor.config import PROJECT_ROOT
     if str(PROJECT_ROOT) not in sys.path:
         sys.path.insert(0, str(PROJECT_ROOT))
 
-    from tests.test_all import TEST_CASES
+    from tests.test_all import TEST_CASES, run_tests
 
-    console.print(Rule("[bold blue]Running Clause-Anchor Automated Test Suite[/bold blue]"))
+    console.print(Rule("[bold blue]Running Clause-Anchor Automated Test Suite (Q1 - Q20)[/bold blue]"))
     
     if not POLICY_MANUAL_PATH.exists():
         console.print(f"[bold red]Error:[/] Policy manual not found at {POLICY_MANUAL_PATH}")
@@ -209,14 +246,13 @@ def run_tests_cmd():
     passed_count = 0
     total_count = len(TEST_CASES)
 
-    results_table = Table(title="Test Verification Results (Q1 - Q16)", show_header=True, header_style="bold blue")
+    results_table = Table(title="Test Verification Results (Q1 - Q20)", show_header=True, header_style="bold blue")
     results_table.add_column("ID", style="bold", width=5)
     results_table.add_column("Category", style="dim", width=22)
     results_table.add_column("Top Match", style="yellow", width=12)
     results_table.add_column("Date Context", style="cyan", width=16)
     results_table.add_column("Flags Detected", style="magenta", width=24)
     results_table.add_column("Status", width=8)
-
     with console.status("[bold cyan]Executing test suite...[/bold cyan]", spinner="dots"):
         for tc in TEST_CASES:
             qid = tc["id"]
@@ -231,19 +267,38 @@ def run_tests_cmd():
                 res_clause, _ = resolve_clause_for_context(sc.clause, ctx)
                 resolved_matches.append(ScoredClause(clause=res_clause, score=sc.score))
 
-            decision = decide(resolved_matches, ctx=ctx)
+            decision = decide(resolved_matches, ctx=ctx, question=qtext)
 
-            status_ok = (decision.should_answer == tc["expect_answer"])
-            has_contra = bool(decision.contradiction)
-            contra_ok = (has_contra == tc["expect_contradiction"])
-            spanning_ok = (ctx.is_spanning == tc["expect_spanning"])
+            test_passed = True
+            if tc.get("custom_test") == "q17_sentence_verification":
+                sample_clause = clauses[0]
+                from clause_anchor.compose import verify_sentence_grounding
+                valid_attr = verify_sentence_grounding(f"Under §{sample_clause.clause_id}, rules apply.", [f"§{sample_clause.clause_id}"], True, [sample_clause])
+                fake_attr = verify_sentence_grounding("Bonus $99,999 awarded.", [f"§{sample_clause.clause_id}"], True, [sample_clause])
+                ungrounded_attr = verify_sentence_grounding("Ungrounded claim.", [], False, [sample_clause])
+                test_passed = (valid_attr.verification_status == "VERIFIED_GROUNDED" and fake_attr.verification_status == "UNVERIFIED_GROUNDED" and ungrounded_attr.verification_status == "UNGROUNDED")
+            elif tc.get("custom_test") == "q18_student_gap_diagnosis":
+                from clause_anchor.gap_diagnosis import diagnose_gap
+                near_misses = [sc.clause for sc in resolved_matches]
+                diag = diagnose_gap(qtext, near_misses, date_str)
+                test_passed = bool(diag.closest_clause_id) and bool(diag.hypothetical_resolving_clause)
+            elif tc.get("custom_test") == "q19_stage1_refusal_logging":
+                test_passed = (not decision.should_answer) and (decision.gap_diagnosis is not None)
+            elif tc.get("custom_test") == "q20_gap_register_audit":
+                from clause_anchor.gap_register import get_gap_entries
+                test_passed = len(get_gap_entries()) >= 1
+            else:
+                status_ok = (decision.should_answer == tc["expect_answer"])
+                has_contra = bool(decision.contradiction)
+                contra_ok = (has_contra == tc["expect_contradiction"])
+                spanning_ok = (ctx.is_spanning == tc["expect_spanning"])
 
-            top_ids = [r.clause.clause_id for r in resolved_matches]
-            clause_ok = True
-            if tc["expected_clause"]:
-                clause_ok = any(tc["expected_clause"] in cid for cid in top_ids)
+                top_ids = [r.clause.clause_id for r in resolved_matches]
+                clause_ok = True
+                if tc["expected_clause"]:
+                    clause_ok = any(tc["expected_clause"] in cid for cid in top_ids)
 
-            test_passed = status_ok and contra_ok and clause_ok and spanning_ok
+                test_passed = status_ok and contra_ok and clause_ok and spanning_ok
 
             if test_passed:
                 passed_count += 1
@@ -255,7 +310,7 @@ def run_tests_cmd():
             date_cell = tc["date_str"] if tc["date_str"] else "Default (Today)"
             
             flags = []
-            if has_contra:
+            if bool(decision.contradiction):
                 flags.append("Contradiction")
             if ctx.is_spanning:
                 flags.append("Spanning")
@@ -285,10 +340,20 @@ def main():
     parser.add_argument(
         "--run-tests", "-t",
         action="store_true",
-        help="Run the automated test suite (Q1-Q16) and display verification summary table",
+        help="Run the automated test suite (Q1-Q20) and display verification summary table",
+    )
+    parser.add_argument(
+        "--gap-report", "-g",
+        action="store_true",
+        help="Print accumulated policy gap register table and exit",
     )
 
     args = parser.parse_args()
+
+    # Handle --gap-report flag
+    if args.gap_report:
+        summarize_register()
+        return
 
     # Handle --run-tests flag
     if args.run_tests:

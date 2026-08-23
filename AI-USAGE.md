@@ -13,6 +13,7 @@ This document provides a transparent, complete, and honest accounting of AI tool
 | **Phase 3: Verification & Defense** | Gemini-family AI assistant | Initial structure for `tests/test_all.py` test harness. | Formulated technical defense Q&A playbook (`DEFENSE.md`), verified 100% test pass rate. |
 | **Phase 4: Day-Two Amendment** | Gemini-family AI assistant | Dataclass scaffolding for `temporal.py`, test set expansion (Q11–Q16). | Analyzed Amendment No. 2026-01 legal bases (`decision_date` vs `event_date`), designed resolution engine. |
 | **Phase 5: CLI Polish** | Gemini-family AI assistant | Rich terminal formatting panels, interactive prompt loop wrapper. | Selected terminal-only CLI scope, designed date persistence workflow, verified `--run-tests` mode. |
+| **Phase 6: Sentence Attribution & Diagnostic Refusal Engine** | Gemini-family AI assistant | JSON schema prompt formatting, Rich audit table layout for `--gap-report`. | Designed deterministic regex term-matching firewall (`verify_sentence_grounding`), counterfactual gap diagnosis (`diagnose_gap`), and policy gap register logging (`gap_register.py`). |
 
 ---
 
@@ -89,3 +90,18 @@ This document provides a transparent, complete, and honest accounting of AI tool
 - Decided to remain strictly terminal-only (no web/GUI front end) to align with handbook scoring criteria.
 - Designed the persistent interactive loop workflow and claim date memory logic.
 - Validated complete backward compatibility for scriptable command-line queries and automated testing.
+
+---
+
+## Phase 6 — Sentence Attribution & Diagnostic Refusal Engine
+
+**AI Tool Used**: Gemini-family AI coding assistant.
+
+### What the AI Was Used For
+- Formatting JSON schema instructions for sentence attribution.
+- Scaffolding the Rich table layout for `--gap-report` audit output.
+
+### What I Did Independently
+- Engineered the deterministic regex/term-matching verification firewall (`verify_sentence_grounding`) to override LLM self-reporting and flag sentence hallucinations (`UNVERIFIED_GROUNDED`).
+- Formulated the counterfactual diagnostic refusal model (`diagnose_gap`) that generates hypothetical resolving provisions while strictly forbidding original query answers.
+- Implemented the persistent audit register (`gap_register.py`) for policy officer review and expanded the verification benchmark to 20/20 test cases.

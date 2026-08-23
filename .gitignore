@@ -10,3 +10,4 @@ build/
 1/
 __MACOSX/
 .DS_Store
+gap_register.jsonl

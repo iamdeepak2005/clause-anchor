@@ -1,16 +1,14 @@
 from __future__ import annotations
 
 """
-Automated Test Suite for clause-anchor (Phases 1 - 4).
+Automated Test Suite for clause-anchor (Phases 1 - 6).
 
-Executes all 16 test questions programmatically against the chunker,
-BM25 retriever, decision engine, refusal logic, and temporal rules engine (Amendment No. 2026-01).
-
-Assesses:
-1. Retrieval precision (correct primary clauses returned).
-2. Contradiction detection (verifies §4.3.2 vs §9.1.4 conflict flagged pre-amendment, resolved post-amendment).
-3. Two-stage refusal handling (out-of-scope queries refused cleanly).
-4. Temporal resolution under Amendment No. 2026-01 (pre-cutoff vs post-cutoff values, new clause §10.5.3A, spanning periods).
+Executes all 20 test questions programmatically against:
+1. Chunker & BM25 retriever precision.
+2. Contradiction detection engine (§4.3.2 vs §9.1.4).
+3. Two-stage refusal handling.
+4. Temporal resolution engine (Amendment No. 2026-01).
+5. Phase 6: Sentence-level attribution, verification firewall, PARTIALLY_SUPPORTED status, and Diagnostic Refusal Engine (gap_diagnosis + gap_register).
 """
 
 import sys
@@ -22,8 +20,11 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from clause_anchor.chunker import load_clauses
+from clause_anchor.compose import compose_answer, verify_sentence_grounding, SentenceAttribution
 from clause_anchor.config import POLICY_MANUAL_PATH, TOP_N_RESULTS
 from clause_anchor.decide import decide
+from clause_anchor.gap_diagnosis import diagnose_gap
+from clause_anchor.gap_register import get_gap_entries, log_gap
 from clause_anchor.retriever import ScoredClause, build_index
 from clause_anchor.temporal import parse_date_input, resolve_clause_for_context
 
@@ -179,7 +180,7 @@ TEST_CASES = [
         "date_str": "2026-03-15",
         "expected_clause": "4.3.2",
         "expect_answer": True,
-        "expect_contradiction": False,  # RESOLVED by Amendment!
+        "expect_contradiction": False,
         "expect_spanning": False,
         "expected_text_contains": "14 calendar days",
     },
@@ -193,13 +194,58 @@ TEST_CASES = [
         "expect_contradiction": False,
         "expect_spanning": True,
     },
+    # Phase 6 — Diagnostic & Attribution Questions (Q17 - Q20)
+    {
+        "id": "Q17",
+        "category": "Sentence Verification & Partial Support",
+        "question": "Sentence Attribution Firewall Validation",
+        "date_str": None,
+        "expected_clause": None,
+        "expect_answer": True,
+        "expect_contradiction": False,
+        "expect_spanning": False,
+        "custom_test": "q17_sentence_verification",
+    },
+    {
+        "id": "Q18",
+        "category": "Diagnostic Counterfactual Gap",
+        "question": "How is the needs figure calculated for a household that includes a full-time student?",
+        "date_str": None,
+        "expected_clause": "7.1.3",
+        "expect_answer": True,
+        "expect_contradiction": False,
+        "expect_spanning": False,
+        "custom_test": "q18_student_gap_diagnosis",
+    },
+    {
+        "id": "Q19",
+        "category": "Stage 1 Diagnostic Refusal Logging",
+        "question": "What is the stock price of Apple Inc.?",
+        "date_str": None,
+        "expected_clause": None,
+        "expect_answer": False,
+        "expect_contradiction": False,
+        "expect_spanning": False,
+        "custom_test": "q19_stage1_refusal_logging",
+    },
+    {
+        "id": "Q20",
+        "category": "Policy Gap Register Audit Report",
+        "question": "Policy Gap Register Audit Validation",
+        "date_str": None,
+        "expected_clause": None,
+        "expect_answer": True,
+        "expect_contradiction": False,
+        "expect_spanning": False,
+        "custom_test": "q20_gap_register_audit",
+    },
 ]
 
 
 def run_tests() -> bool:
-    """Run all 16 test cases and print test suite summary."""
+    """Run all 20 test cases and print test suite summary."""
     print("=" * 70)
-    print("CLAUSE-ANCHOR AUTOMATED TEST SUITE (PHASES 1 - 4)")
+    print("CLAUSE-ANCHOR AUTOMATED TEST SUITE (PHASES 1 - 6)")
     print("=" * 70)
 
     clauses = load_clauses(POLICY_MANUAL_PATH.parent)
@@ -218,39 +264,82 @@ def run_tests() -> bool:
         ctx = parse_date_input(date_str)
         results = index.query(qtext, top_n=TOP_N_RESULTS)
 
-        # Apply temporal resolution
         resolved_matches = []
         for sc in results:
             res_clause, _ = resolve_clause_for_context(sc.clause, ctx)
             resolved_matches.append(ScoredClause(clause=res_clause, score=sc.score))
 
-        decision = decide(resolved_matches, ctx=ctx)
+        decision = decide(resolved_matches, ctx=ctx, question=qtext)
 
-        # Assertions
-        status_ok = (decision.should_answer == tc["expect_answer"])
-        has_contra = bool(decision.contradiction)
-        contra_ok = (has_contra == tc["expect_contradiction"])
-        spanning_ok = (ctx.is_spanning == tc["expect_spanning"])
+        test_passed = True
 
-        top_ids = [r.clause.clause_id for r in resolved_matches]
-        clause_ok = True
-        if tc["expected_clause"]:
-            clause_ok = any(tc["expected_clause"] in cid for cid in top_ids)
+        # Custom assertions for Phase 6 (Q17-Q20)
+        if tc.get("custom_test") == "q17_sentence_verification":
+            # Test sentence verification firewall deterministically
+            sample_clause = clauses[0]
+            valid_attr = verify_sentence_grounding(
+                text=f"Under §{sample_clause.clause_id}, eligibility rules apply.",
+                clause_ids=[f"§{sample_clause.clause_id}"],
+                claims_grounded=True,
+                retrieved_clauses=[sample_clause]
+            )
+            fake_attr = verify_sentence_grounding(
+                text="The system awards a bonus of $99,999 to all residents.",
+                clause_ids=[f"§{sample_clause.clause_id}"],
+                claims_grounded=True,
+                retrieved_clauses=[sample_clause]
+            )
+            ungrounded_attr = verify_sentence_grounding(
+                text="General ungrounded sentence without citations.",
+                clause_ids=[],
+                claims_grounded=False,
+                retrieved_clauses=[sample_clause]
+            )
+            test_passed = (
+                valid_attr.verification_status == "VERIFIED_GROUNDED" and
+                fake_attr.verification_status == "UNVERIFIED_GROUNDED" and
+                ungrounded_attr.verification_status == "UNGROUNDED"
+            )
 
-        text_sub_ok = True
-        if "expected_text_contains" in tc and tc["expected_text_contains"]:
-            top_text = resolved_matches[0].clause.text if resolved_matches else ""
-            text_sub_ok = tc["expected_text_contains"] in top_text
+        elif tc.get("custom_test") == "q18_student_gap_diagnosis":
+            near_misses = [sc.clause for sc in resolved_matches]
+            diag = diagnose_gap(qtext, near_misses, date_str)
+            test_passed = bool(diag.closest_clause_id) and bool(diag.hypothetical_resolving_clause)
 
-        test_passed = status_ok and contra_ok and clause_ok and spanning_ok and text_sub_ok
+        elif tc.get("custom_test") == "q19_stage1_refusal_logging":
+            # Assert Stage 1 refusal generated a gap diagnosis object
+            test_passed = (not decision.should_answer) and (decision.gap_diagnosis is not None)
+
+        elif tc.get("custom_test") == "q20_gap_register_audit":
+            # Assert entries were logged to gap register
+            entries = get_gap_entries()
+            test_passed = len(entries) >= 1
+
+        else:
+            status_ok = (decision.should_answer == tc["expect_answer"])
+            has_contra = bool(decision.contradiction)
+            contra_ok = (has_contra == tc["expect_contradiction"])
+            spanning_ok = (ctx.is_spanning == tc["expect_spanning"])
+
+            top_ids = [r.clause.clause_id for r in resolved_matches]
+            clause_ok = True
+            if tc["expected_clause"]:
+                clause_ok = any(tc["expected_clause"] in cid for cid in top_ids)
+
+            text_sub_ok = True
+            if "expected_text_contains" in tc and tc["expected_text_contains"]:
+                top_text = resolved_matches[0].clause.text if resolved_matches else ""
+                text_sub_ok = tc["expected_text_contains"] in top_text
+
+            test_passed = status_ok and contra_ok and clause_ok and spanning_ok and text_sub_ok
+
         result_str = "PASS" if test_passed else "FAIL"
-
         if test_passed:
             passed_count += 1
 
         top1_str = f"S{resolved_matches[0].clause.clause_id} ({resolved_matches[0].score:.1f})" if resolved_matches else "None"
         date_info = f" [Date: {tc['date_str']}]" if tc['date_str'] else ""
-        contra_info = f" [CONTRADICTION DETECTED]" if has_contra else ""
+        contra_info = f" [CONTRADICTION DETECTED]" if bool(decision.contradiction) else ""
         span_info = " [SPANNING PERIOD]" if ctx.is_spanning else ""
 
         print(f"[{result_str}] {qid} ({tc['category']}): {top1_str}{date_info}{contra_info}{span_info}")

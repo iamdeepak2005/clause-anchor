@@ -9,14 +9,19 @@ Two checks happen here:
    question is probably not covered by the manual.
 2. Contradiction detection — if two top-scoring clauses assert conflicting
    things about the same topic, we flag that rather than silently picking one.
+
+Phase 6: Integrates Diagnostic Refusal Engine (gap_diagnosis) for Stage 1 refusals.
 """
 
 import re
 from dataclasses import dataclass
 from datetime import date
+from typing import Optional
 
 from clause_anchor.retriever import ScoredClause
 from clause_anchor.temporal import DateContext
+from clause_anchor.gap_diagnosis import GapDiagnosis, diagnose_gap
+from clause_anchor.gap_register import log_gap
 
 
 # --- Configurable threshold ---
@@ -31,6 +36,7 @@ class Decision:
     contradiction: Contradiction | None  # set if a contradiction was detected
     refusal_reason: str               # explains why we refused (empty if answering)
     suggested_contact: str            # who to ask instead (empty if answering)
+    gap_diagnosis: Optional[GapDiagnosis] = None  # Diagnostic counterfactual refusal details
 
 
 @dataclass
@@ -132,11 +138,21 @@ def _clauses_related(a: ScoredClause, b: ScoredClause) -> bool:
     return False
 
 
-def decide(top_clauses: list[ScoredClause], ctx: DateContext | None = None) -> Decision:
+def decide(
+    top_clauses: list[ScoredClause],
+    ctx: DateContext | None = None,
+    question: str = ""
+) -> Decision:
     """
     Given the retriever's top matches and optional date context, decide: answer or refuse.
+    For Stage 1 refusals (score < RELEVANCE_THRESHOLD), triggers gap_diagnosis & logging.
     """
     if not top_clauses or top_clauses[0].score < RELEVANCE_THRESHOLD:
+        near_misses = [sc.clause for sc in top_clauses]
+        claim_date_str = ctx.as_of_date.isoformat() if ctx else None
+        gap_diag = diagnose_gap(question, near_misses, claim_date_str)
+        log_gap(question, gap_diag, claim_date_str)
+
         return Decision(
             should_answer=False,
             clauses=top_clauses,
@@ -150,6 +166,7 @@ def decide(top_clauses: list[ScoredClause], ctx: DateContext | None = None) -> D
                 "Northgate, Weybridge, or Ash Hill) for guidance on matters "
                 "not covered by the Household Support Program policy manual"
             ),
+            gap_diagnosis=gap_diag,
         )
 
     # Check for contradictions among top results given date context
@@ -161,4 +178,5 @@ def decide(top_clauses: list[ScoredClause], ctx: DateContext | None = None) -> D
         contradiction=contradiction,
         refusal_reason="",
         suggested_contact="",
+        gap_diagnosis=None,
     )
