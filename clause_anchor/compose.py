@@ -18,14 +18,14 @@ from typing import List, Optional
 from google import genai
 
 from clause_anchor.chunker import Clause
-from clause_anchor.config import GEMINI_API_KEY
+from clause_anchor.config import GEMINI_API_KEY, PRIMARY_MODEL, call_gemini_with_fallback
 from clause_anchor.decide import Decision, NUMBER_PATTERN
 from clause_anchor.gap_diagnosis import GapDiagnosis, diagnose_gap
 from clause_anchor.gap_register import log_gap
 
 
-# Which Gemini model to use
-MODEL_NAME = "gemini-3.6-flash"
+# Which Gemini model to use as primary
+MODEL_NAME = PRIMARY_MODEL
 
 
 @dataclass
@@ -185,14 +185,15 @@ def compose_answer(
 
     try:
         client = genai.Client(api_key=GEMINI_API_KEY)
-        response = client.models.generate_content(
-            model=MODEL_NAME,
+        response = call_gemini_with_fallback(
+            client=client,
             contents=user_prompt,
             config=genai.types.GenerateContentConfig(
                 system_instruction=SYSTEM_PROMPT,
                 temperature=0.1,
                 response_mime_type="application/json",
             ),
+            preferred_model=MODEL_NAME
         )
 
         resp_text = response.text.strip() if response.text else ""
