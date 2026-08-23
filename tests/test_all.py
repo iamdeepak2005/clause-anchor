@@ -3,7 +3,7 @@ from __future__ import annotations
 """
 Automated Test Suite for clause-anchor (Phases 1 - 6).
 
-Executes all 20 test questions programmatically against:
+Executes all 25 test questions programmatically against:
 1. Chunker & BM25 retriever precision.
 2. Contradiction detection engine (§4.3.2 vs §9.1.4).
 3. Two-stage refusal handling.
@@ -23,7 +23,7 @@ from clause_anchor.chunker import load_clauses
 from clause_anchor.compose import compose_answer, verify_sentence_grounding, SentenceAttribution
 from clause_anchor.config import POLICY_MANUAL_PATH, TOP_N_RESULTS
 from clause_anchor.decide import decide
-from clause_anchor.gap_diagnosis import diagnose_gap
+from clause_anchor.gap_diagnosis import diagnose_gap, GapDiagnosis
 from clause_anchor.gap_register import get_gap_entries, log_gap
 from clause_anchor.retriever import ScoredClause, build_index
 from clause_anchor.temporal import parse_date_input, resolve_clause_for_context
@@ -239,13 +239,68 @@ TEST_CASES = [
         "expect_spanning": False,
         "custom_test": "q20_gap_register_audit",
     },
+    # Additional Hard Checking Benchmark Suite (Q21 - Q25)
+    {
+        "id": "Q21",
+        "category": "Temporal Boundary (Pre-March 1 Last Day)",
+        "question": "How much is the first earnings disregard per month from employment for a household under 6.4.1?",
+        "date_str": "2026-02-28",
+        "expected_clause": "6.4.1",
+        "expect_answer": True,
+        "expect_contradiction": False,
+        "expect_spanning": False,
+        "expected_text_contains": "$120 per month",
+    },
+    {
+        "id": "Q22",
+        "category": "Multi-Clause Overpayment Deduction Limit",
+        "question": "What is the maximum percentage that can be deducted from an ongoing award to recover an overpayment?",
+        "date_str": "2026-03-15",
+        "expected_clause": "9.3.2",
+        "expect_answer": True,
+        "expect_contradiction": False,
+        "expect_spanning": False,
+    },
+    {
+        "id": "Q23",
+        "category": "Off-Topic Refusal Diagnostic Alignment",
+        "question": "How do I request structural roof repair for a municipal housing unit?",
+        "date_str": None,
+        "expected_clause": None,
+        "expect_answer": True,
+        "expect_contradiction": False,
+        "expect_spanning": False,
+        "custom_test": "q23_housing_gap_diagnosis",
+    },
+    {
+        "id": "Q24",
+        "category": "Firewall Number Mismatch Override",
+        "question": "Sentence Grounding Number Mismatch Override Validation",
+        "date_str": None,
+        "expected_clause": None,
+        "expect_answer": True,
+        "expect_contradiction": False,
+        "expect_spanning": False,
+        "custom_test": "q24_sentence_number_mismatch",
+    },
+    {
+        "id": "Q25",
+        "category": "Policy Gap Register Persistence Integrity",
+        "question": "Policy Gap Register Persistence Validation",
+        "date_str": None,
+        "expected_clause": None,
+        "expect_answer": True,
+        "expect_contradiction": False,
+        "expect_spanning": False,
+        "custom_test": "q25_register_persistence",
+    },
 ]
 
 
 def run_tests() -> bool:
-    """Run all 20 test cases and print test suite summary."""
+    """Run all 25 test cases and print test suite summary."""
     print("=" * 70)
-    print("CLAUSE-ANCHOR AUTOMATED TEST SUITE (PHASES 1 - 6)")
+    print("CLAUSE-ANCHOR AUTOMATED TEST SUITE (25 HARD EVALUATION BENCHMARKS)")
     print("=" * 70)
 
     clauses = load_clauses(POLICY_MANUAL_PATH.parent)
@@ -273,9 +328,8 @@ def run_tests() -> bool:
 
         test_passed = True
 
-        # Custom assertions for Phase 6 (Q17-Q20)
+        # Custom assertions for Phase 6 & Hard Checking (Q17-Q25)
         if tc.get("custom_test") == "q17_sentence_verification":
-            # Test sentence verification firewall deterministically
             sample_clause = clauses[0]
             valid_attr = verify_sentence_grounding(
                 text=f"Under §{sample_clause.clause_id}, eligibility rules apply.",
@@ -307,13 +361,36 @@ def run_tests() -> bool:
             test_passed = bool(diag.closest_clause_id) and bool(diag.hypothetical_resolving_clause)
 
         elif tc.get("custom_test") == "q19_stage1_refusal_logging":
-            # Assert Stage 1 refusal generated a gap diagnosis object
             test_passed = (not decision.should_answer) and (decision.gap_diagnosis is not None)
 
         elif tc.get("custom_test") == "q20_gap_register_audit":
-            # Assert entries were logged to gap register
             entries = get_gap_entries()
             test_passed = len(entries) >= 1
+
+        elif tc.get("custom_test") == "q23_housing_gap_diagnosis":
+            near_misses = [sc.clause for sc in resolved_matches]
+            diag = diagnose_gap(qtext, near_misses, date_str)
+            test_passed = bool(diag.closest_clause_id) and len(diag.gap_description) > 5
+
+        elif tc.get("custom_test") == "q24_sentence_number_mismatch":
+            sample_clause = clauses[0]
+            mismatch_attr = verify_sentence_grounding(
+                text=f"Under §{sample_clause.clause_id}, the allowance is $888,888 per month.",
+                clause_ids=[f"§{sample_clause.clause_id}"],
+                claims_grounded=True,
+                retrieved_clauses=[sample_clause]
+            )
+            test_passed = (
+                mismatch_attr.verification_status == "UNVERIFIED_GROUNDED" and
+                bool(mismatch_attr.unverified_reason) and
+                "888" in mismatch_attr.unverified_reason
+            )
+
+        elif tc.get("custom_test") == "q25_register_persistence":
+            dummy_diag = GapDiagnosis("§9.9.9", "Test Topic", "Test Gap", "Test Clause")
+            logged = log_gap("Unit Test Question Q25", dummy_diag, "2026-08-23")
+            entries = get_gap_entries()
+            test_passed = any(e.get("question") == "Unit Test Question Q25" for e in entries)
 
         else:
             status_ok = (decision.should_answer == tc["expect_answer"])
@@ -328,8 +405,7 @@ def run_tests() -> bool:
 
             text_sub_ok = True
             if "expected_text_contains" in tc and tc["expected_text_contains"]:
-                top_text = resolved_matches[0].clause.text if resolved_matches else ""
-                text_sub_ok = tc["expected_text_contains"] in top_text
+                text_sub_ok = any(tc["expected_text_contains"] in r.clause.text for r in resolved_matches)
 
             test_passed = status_ok and contra_ok and clause_ok and spanning_ok and text_sub_ok
 

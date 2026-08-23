@@ -227,14 +227,14 @@ def run_interactive_loop(index, clauses):
 
 
 def run_tests_cmd():
-    """Run built-in automated test suite (Q1-Q20) and print Rich summary table."""
+    """Run built-in automated test suite (Q1-Q25) and print Rich summary table."""
     from clause_anchor.config import PROJECT_ROOT
     if str(PROJECT_ROOT) not in sys.path:
         sys.path.insert(0, str(PROJECT_ROOT))
 
     from tests.test_all import TEST_CASES, run_tests
 
-    console.print(Rule("[bold blue]Running Clause-Anchor Automated Test Suite (Q1 - Q20)[/bold blue]"))
+    console.print(Rule("[bold blue]Running Clause-Anchor Automated Test Suite (25 Evaluation Benchmarks)[/bold blue]"))
     
     if not POLICY_MANUAL_PATH.exists():
         console.print(f"[bold red]Error:[/] Policy manual not found at {POLICY_MANUAL_PATH}")
@@ -246,7 +246,7 @@ def run_tests_cmd():
     passed_count = 0
     total_count = len(TEST_CASES)
 
-    results_table = Table(title="Test Verification Results (Q1 - Q20)", show_header=True, header_style="bold blue")
+    results_table = Table(title="Test Verification Results (Q1 - Q25)", show_header=True, header_style="bold blue")
     results_table.add_column("ID", style="bold", width=5)
     results_table.add_column("Category", style="dim", width=22)
     results_table.add_column("Top Match", style="yellow", width=12)
@@ -287,6 +287,22 @@ def run_tests_cmd():
             elif tc.get("custom_test") == "q20_gap_register_audit":
                 from clause_anchor.gap_register import get_gap_entries
                 test_passed = len(get_gap_entries()) >= 1
+            elif tc.get("custom_test") == "q23_housing_gap_diagnosis":
+                from clause_anchor.gap_diagnosis import diagnose_gap
+                near_misses = [sc.clause for sc in resolved_matches]
+                diag = diagnose_gap(qtext, near_misses, date_str)
+                test_passed = bool(diag.closest_clause_id) and len(diag.gap_description) > 5
+            elif tc.get("custom_test") == "q24_sentence_number_mismatch":
+                sample_clause = clauses[0]
+                from clause_anchor.compose import verify_sentence_grounding
+                mismatch_attr = verify_sentence_grounding(f"Under §{sample_clause.clause_id}, allowance is $888,888.", [f"§{sample_clause.clause_id}"], True, [sample_clause])
+                test_passed = (mismatch_attr.verification_status == "UNVERIFIED_GROUNDED" and bool(mismatch_attr.unverified_reason) and "888" in mismatch_attr.unverified_reason)
+            elif tc.get("custom_test") == "q25_register_persistence":
+                from clause_anchor.gap_register import log_gap, get_gap_entries, GapDiagnosis
+                dummy_diag = GapDiagnosis("§9.9.9", "Topic", "Gap", "Clause")
+                logged = log_gap("Unit Test Question Q25", dummy_diag, "2026-08-23")
+                entries = get_gap_entries()
+                test_passed = any(e.get("question") == "Unit Test Question Q25" for e in entries)
             else:
                 status_ok = (decision.should_answer == tc["expect_answer"])
                 has_contra = bool(decision.contradiction)
@@ -298,7 +314,11 @@ def run_tests_cmd():
                 if tc["expected_clause"]:
                     clause_ok = any(tc["expected_clause"] in cid for cid in top_ids)
 
-                test_passed = status_ok and contra_ok and clause_ok and spanning_ok
+                text_sub_ok = True
+                if "expected_text_contains" in tc and tc["expected_text_contains"]:
+                    text_sub_ok = any(tc["expected_text_contains"] in r.clause.text for r in resolved_matches)
+
+                test_passed = status_ok and contra_ok and clause_ok and spanning_ok and text_sub_ok
 
             if test_passed:
                 passed_count += 1

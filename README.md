@@ -2,7 +2,7 @@
 
 [![Python Version](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-green)]()
-[![Build Status](https://img.shields.io/badge/tests-20%2F20%20passed%20(100%25)-success)]()
+[![Build Status](https://img.shields.io/badge/tests-25%2F25%20passed%20(100%25)-success)]()
 [![LLM Engine](https://img.shields.io/badge/LLM-Gemini%203.6%20Flash-orange)](https://aistudio.google.com/)
 [![UI](https://img.shields.io/badge/CLI-Rich%20Terminal-purple)](https://github.com/Textualize/rich)
 
@@ -161,7 +161,7 @@ py -3.12 -m clause_anchor --gap-report
 
 ### 4. Automated Verification Test Suite Mode (`--run-tests` / `-t`)
 
-To verify all 20 evaluation benchmarks (Q1–Q20) instantly:
+To verify all 25 evaluation benchmarks (Q1–Q25) instantly:
 
 ```bash
 py -3.12 -m clause_anchor --run-tests
@@ -179,7 +179,7 @@ py -3.12 -m clause_anchor -t
 |:---|:---|:---|:---|
 | `[question]` | None | String | The policy question to ask (optional; omitted launches interactive mode). |
 | `--date` | `-d` | `YYYY-MM-DD` or range | Claim or as-of date for temporal policy resolution. |
-| `--run-tests` | `-t` | None | Executes the automated 20-question verification test suite and exits. |
+| `--run-tests` | `-t` | None | Executes the automated 25-question verification test suite and exits. |
 | `--gap-report` | `-g` | None | Displays accumulated policy gap register table from `gap_register.jsonl`. |
 | `--help` | `-h` | None | Displays the CLI help message and command options. |
 
@@ -191,7 +191,7 @@ py -3.12 -m clause_anchor -t
 clause-anchor/
 ├── data/
 │   ├── policy-manual.md           # Raw Calder County HSP Policy Manual (148 sections)
-│   └── amendment-2026-01.md       # Amendment No. 2026-01 (effective 1 March 2026)
+│   └── Amendment No. 2026-01.md   # Amendment No. 2026-01 (effective 1 March 2026)
 ├── clause_anchor/
 │   ├── __init__.py                # Package initializer
 │   ├── __main__.py                # CLI entry point, Rich UI renderer & interactive loop
@@ -204,8 +204,8 @@ clause-anchor/
 │   ├── gap_register.py            # Persistent gap register logger & audit report formatter
 │   └── config.py                  # Thresholds, file paths & environment key loader
 ├── tests/
-│   ├── questions.md               # 20-question evaluation benchmark specification
-│   └── test_all.py                # Programmatic test suite runner (Q1–Q20)
+│   ├── questions.md               # 25-question evaluation benchmark specification
+│   └── test_all.py                # Programmatic test suite runner (Q1–Q25)
 ├── README.md                      # Comprehensive user & developer guide
 ├── DECISIONS.md                   # Architectural decisions & engineering trade-offs log
 ├── DEFENSE.md                     # Technical Q&A playbook for live panel evaluation

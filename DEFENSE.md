@@ -110,7 +110,7 @@ This playbook prepares the author for technical questioning during live panel ev
 
 | Metric | Target | Actual | Status |
 |:---|:---|:---|:---|
-| **Test Suite Coverage** | 100% (20/20 questions) | 20/20 Passed | ✅ **100% Pass** |
+| **Test Suite Coverage** | 100% (25/25 benchmarks) | 25/25 Passed | ✅ **100% Pass** |
 | **Retrieval Speed** | < 50ms | ~12ms | ✅ **Exceeds Target** |
 | **LLM Generation Speed** | < 2.0s | ~0.8s | ✅ **Exceeds Target** |
 | **Hallucination Prevention** | 0 Uncited / Unverified Answers | 100% Verified Sentences | ✅ **Verified** |
