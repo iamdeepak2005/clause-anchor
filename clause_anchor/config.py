@@ -19,12 +19,11 @@ TOP_N_RESULTS = 5  # how many candidate clauses the retriever returns
 
 # --- LLM settings ---
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-PRIMARY_MODEL = "gemini-3.6-flash"
+PRIMARY_MODEL = "gemini-2.5-flash"
 FALLBACK_MODELS = [
-    "gemini-3.6-flash",
     "gemini-2.5-flash",
-    "gemini-2.0-flash",
-    "gemini-1.5-flash",
+    "gemini-3.5-flash",
+    "gemini-3.6-flash",
 ]
 
 

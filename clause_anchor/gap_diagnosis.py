@@ -83,7 +83,7 @@ Respond ONLY with valid JSON following this exact schema:
     try:
         from google import genai
         from google.genai import types
-        from clause_anchor.config import call_gemini_with_fallback
+        from clause_anchor.config import PRIMARY_MODEL, call_gemini_with_fallback
 
         client = genai.Client(api_key=GEMINI_API_KEY)
         response = call_gemini_with_fallback(
@@ -93,7 +93,7 @@ Respond ONLY with valid JSON following this exact schema:
                 temperature=0.1,
                 response_mime_type="application/json",
             ),
-            preferred_model="gemini-2.0-flash"
+            preferred_model=PRIMARY_MODEL
         )
 
         text = response.text.strip()
