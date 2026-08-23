@@ -22,6 +22,7 @@ import io
 import os
 import sys
 from pathlib import Path
+from typing import Optional, List
 
 # Add project root to sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -74,9 +75,10 @@ def print_startup_banner():
     console.print(Panel(banner_text, title="[bold blue]Welcome to Clause-Anchor (Phase 6)[/bold blue]", border_style="blue"))
 
 
-def run_pipeline(question: str, date_str: str | None, index, clauses) -> None:
-    """Execute retrieval, temporal resolution, decision, and answer generation for a single query."""
+def run_pipeline(question: str, date_str: Optional[str], index, clauses, trace: bool = False):
+    """Run full pipeline with optional step-by-step trace mode."""
     if not question.strip():
+        console.print("[bold red]Error:[/] Please provide a non-empty question.")
         return
 
     # Parse date context
@@ -86,99 +88,79 @@ def run_pipeline(question: str, date_str: str | None, index, clauses) -> None:
         console.print(f"[bold red]Date Error:[/] Invalid date format '{date_str}'. Use YYYY-MM-DD. ({e})")
         return
 
-    # Status feedback spinner during retrieval & processing
-    with console.status("[bold cyan]Searching policy manual & resolving temporal rules...[/bold cyan]", spinner="dots"):
-        top_matches = index.query(question, top_n=TOP_N_RESULTS)
+    if trace:
+        console.print(Panel(f"[bold yellow]QUERY:[/] {question}\n[bold yellow]DATE CONTEXT:[/] {ctx.as_of_date} (Spanning={ctx.is_spanning})", title="🔍 STAGE 1: INPUT RECEIVED", border_style="yellow"))
 
-        resolved_matches: list[ScoredClause] = []
-        resolution_notes: list[str] = []
-        for sc in top_matches:
-            res_clause, note = resolve_clause_for_context(sc.clause, ctx)
-            resolved_matches.append(ScoredClause(clause=res_clause, score=sc.score))
-            if note:
-                resolution_notes.append(note)
+    # Retrieval
+    top_matches = index.query(question, top_n=TOP_N_RESULTS)
 
-        decision = decide(resolved_matches, ctx=ctx, question=question)
+    if trace:
+        ret_table = Table(title="Top Candidate Matches (BM25)", border_style="cyan")
+        ret_table.add_column("Rank", style="dim")
+        ret_table.add_column("Clause ID", style="bold yellow")
+        ret_table.add_column("Score", style="bold green")
+        ret_table.add_column("Title", style="white")
+        for idx, sc in enumerate(top_matches, 1):
+            ret_table.add_row(str(idx), f"§{sc.clause.clause_id}", f"{sc.score:.2f}", sc.clause.section_title)
+        console.print(Panel(ret_table, title="🔍 STAGE 2: RAW BM25 RETRIEVAL", border_style="cyan"))
 
-        structured_ans: StructuredAnswer | None = None
-        if decision.should_answer and GEMINI_API_KEY:
-            structured_ans = compose_answer(question, decision, claim_date=date_str or ctx.as_of_date.isoformat())
+    resolved_matches: list[ScoredClause] = []
+    resolution_notes: list[str] = []
+    for sc in top_matches:
+        res_clause, note = resolve_clause_for_context(sc.clause, ctx)
+        resolved_matches.append(ScoredClause(clause=res_clause, score=sc.score))
+        if note:
+            resolution_notes.append(note)
 
-    # Render results with rich formatting
-    console.print()
-    console.print(f"[bold]Question:[/] {question}")
-    
-    if not date_str:
-        console.print(f"[dim info]Claim date not specified. Defaulting to today ({ctx.as_of_date}).[/dim info]")
-    else:
-        console.print(f"[dim info]Claim / As-of date:[/] [bold yellow]{ctx.as_of_date}[/bold yellow]")
+    if trace:
+        notes_str = "\n".join(resolution_notes) if resolution_notes else "No temporal substitutions required."
+        console.print(Panel(notes_str, title="🔍 STAGE 3: TEMPORAL RESOLUTION STEP", border_style="magenta"))
 
-    if ctx.is_spanning:
-        spanning_msg = (
-            f"[bold red]SPANNING CLAIM PERIOD DETECTED[/bold red]\n"
-            f"Claim spans 1 March 2026 cutoff ({ctx.span_start} to {ctx.span_end}).\n"
-            f"Under §5.3 of Amendment No. 2026-01, awards are apportioned under §7.4.3;\n"
-            f"both pre-amendment and post-amendment figures apply for their respective days."
+    decision = decide(resolved_matches, ctx=ctx, question=question)
+
+    if trace:
+        dec_info = (
+            f"[bold]Should Answer:[/] {decision.should_answer}\n"
+            f"[bold]Relevance Threshold Comparison:[/] Top score {resolved_matches[0].score if resolved_matches else 0:.2f} vs RELEVANCE_THRESHOLD=1.5\n"
+            f"[bold]Contradiction Flag:[/] {decision.contradiction.description if decision.contradiction else 'None'}\n"
+            f"[bold]Refusal Reason Code:[/] {decision.gap_diagnosis.refusal_reason_code if decision.gap_diagnosis else 'N/A'}"
         )
-        console.print(Panel(spanning_msg, border_style="magenta", title="[bold magenta]Spanning Period Notice[/bold magenta]"))
+        console.print(Panel(dec_info, title="🔍 STAGE 4: DECIDE-STAGE OUTCOME", border_style="blue"))
 
-    if decision.should_answer:
-        if decision.contradiction:
-            c = decision.contradiction
-            contra_msg = f"[bold yellow]CONTRADICTION DETECTED[/bold yellow]\n{c.description}"
-            console.print(Panel(contra_msg, border_style="yellow", title="[bold yellow]Policy Ambiguity Notice[/bold yellow]"))
+    structured_ans: StructuredAnswer | None = None
+    if decision.should_answer and GEMINI_API_KEY:
+        structured_ans = compose_answer(question, decision, claim_date=date_str or ctx.as_of_date.isoformat())
 
-        if not GEMINI_API_KEY:
-            console.print(Panel("[bold red]GEMINI_API_KEY not set.[/bold red] Showing retrieved clauses only.", border_style="red"))
-            _print_clauses_rich(decision)
-        elif structured_ans:
-            # Sentence & Claim-level attribution rendering
-            rendered_lines = []
-            for s in structured_ans.sentences:
-                cids_str = f" [{' '.join(s.clause_ids)}]" if s.clause_ids else ""
-                if s.verification_status == "VERIFIED_GROUNDED":
-                    rendered_lines.append(f"[bold green]✓ {s.text}[/bold green][dim cyan]{cids_str}[/dim cyan]")
-                elif s.verification_status == "UNVERIFIED_GROUNDED":
-                    reason = f" ({s.unverified_reason})" if s.unverified_reason else ""
-                    rendered_lines.append(f"[bold yellow]⚠ {s.text}[/bold yellow][dim yellow]{cids_str} — [FLAGGED: LLM claimed clause but text does not support{reason}][/dim yellow]")
-                else:  # UNGROUNDED
-                    rendered_lines.append(f"[bold red]✗ {s.text}[/bold red] [dim red][UNGROUNDED CLAIM][/dim red]")
+    if trace and structured_ans:
+        console.print(Panel(f"[dim]{structured_ans.raw_text}[/dim]", title="🔍 STAGE 5: RAW COMPOSER OUTPUT BEFORE VERIFICATION", border_style="purple"))
 
-                # Render sub-claims if multiple claims exist in the sentence
-                if len(s.claims) > 1:
-                    for idx, c in enumerate(s.claims, 1):
-                        c_symbol = "  ├─ Claim" if idx < len(s.claims) else "  └─ Claim"
-                        c_status = f"[green]✓ Verified[/green]" if c.verification_status == "VERIFIED_GROUNDED" else f"[yellow]⚠ {c.verification_status}[/yellow]"
-                        rendered_lines.append(f"  [dim cyan]{c_symbol} {idx}: {c.text} ({c_status})[/dim cyan]")
+    if trace and structured_ans:
+        v_lines = []
+        for s in structured_ans.sentences:
+            v_lines.append(f"• [{s.verification_status}] Text: '{s.text}' (Cites: {s.clause_ids})")
+            for c in s.claims:
+                v_lines.append(f"   ├─ Claim: '{c.text}' ({c.verification_status})")
+        console.print(Panel("\n".join(v_lines), title="🔍 STAGE 6: PER-SENTENCE & PER-CLAIM FIREWALL VERIFICATION", border_style="green"))
 
-            ans_body = "\n\n".join(rendered_lines)
-            summary_line = f"\n\n[dim]─── Sentence Verification: [bold green]{structured_ans.verified_count}/{len(structured_ans.sentences)} verified grounded[/bold green], [bold yellow]{structured_ans.unverified_count} unverified[/bold yellow], [bold red]{structured_ans.ungrounded_count} ungrounded[/bold red] ───[/dim]"
-            ans_body += summary_line
-
-            # Panel style selection based on overall_status
-            if structured_ans.overall_status == "PARTIALLY_SUPPORTED":
-                panel_title = "[bold dark_orange]PARTIALLY SUPPORTED POLICY ANSWER[/bold dark_orange]"
-                border_col = "dark_orange"
-            elif structured_ans.overall_status == "CONFLICT":
-                panel_title = "[bold yellow]CONFLICTING POLICY ANSWER[/bold yellow]"
-                border_col = "yellow"
-            elif structured_ans.overall_status == "NOT_COVERED":
-                panel_title = "[bold red]🔴 NOT COVERED FROM POLICY MANUAL[/bold red]"
-                border_col = "red"
-                ref_text = format_refusal(decision, structured_ans.gap_diagnosis)
-                ans_body = ref_text
-            else:
-                panel_title = "[bold green]VERIFIED GROUNDED POLICY ANSWER[/bold green]"
-                border_col = "green"
-
-            console.print(Panel(ans_body, border_style=border_col, title=panel_title))
-            console.print(Rule("[dim]Retrieved & Resolved Clauses[/dim]"))
-            _print_clauses_rich(decision)
-    else:
-        refusal_msg = format_refusal(decision, decision.gap_diagnosis)
-        console.print(Panel(refusal_msg, border_style="red", title="[bold red]🔴 Out-of-Scope Diagnostic Refusal[/bold red]"))
-
+    # Render final output
     console.print()
+    if decision.should_answer and structured_ans:
+        rendered_lines = []
+        for s in structured_ans.sentences:
+            cids_str = f" [{' '.join(s.clause_ids)}]" if s.clause_ids else ""
+            if s.verification_status == "VERIFIED_GROUNDED":
+                rendered_lines.append(f"[bold green]✓ {s.text}[/bold green][dim cyan]{cids_str}[/dim cyan]")
+            elif s.verification_status == "UNVERIFIED_GROUNDED":
+                reason = f" ({s.unverified_reason})" if s.unverified_reason else ""
+                rendered_lines.append(f"[bold yellow]⚠ {s.text}[/bold yellow][dim yellow]{cids_str} — [FLAGGED: LLM claimed clause but text does not support{reason}][/dim yellow]")
+            else:
+                rendered_lines.append(f"[bold red]✗ {s.text}[/bold red] [dim red][UNGROUNDED CLAIM][/dim red]")
+
+        ans_body = "\n\n".join(rendered_lines)
+        console.print(Panel(ans_body, border_style="green", title="[bold green]STAGE 7: FINAL STRUCTURED GROUNDED ANSWER[/bold green]"))
+    elif not decision.should_answer:
+        refusal_msg = format_refusal(decision, decision.gap_diagnosis)
+        console.print(Panel(refusal_msg, border_style="red", title="[bold red]STAGE 7: FINAL DIAGNOSTIC REFUSAL[/bold red]"))
 
 
 def _print_clauses_rich(decision):
@@ -374,6 +356,11 @@ def main():
         action="store_true",
         help="Print accumulated policy gap register table and exit",
     )
+    parser.add_argument(
+        "--trace",
+        action="store_true",
+        help="Print step-by-step intermediate pipeline execution trace",
+    )
 
     args = parser.parse_args()
 
@@ -410,7 +397,7 @@ def main():
         run_interactive_loop(index, clauses)
     else:
         question = " ".join(args.question)
-        run_pipeline(question, args.date, index, clauses)
+        run_pipeline(question, args.date, index, clauses, trace=args.trace)
 
 
 if __name__ == "__main__":
