@@ -30,11 +30,11 @@ source venv/bin/activate
 # 3. Install required dependencies
 pip install -r requirements.txt
 
-# 4. Set Gemini API Key (Use provided evaluation key)
+# 4. Set Gemini API Key
 # PowerShell:
-$env:GEMINI_API_KEY="AQ.Ab8RN6LOpXPUMzPJk" + "3mtq1N1auXZRhZd4F61slgTnCUazcEX4A"
+$env:GEMINI_API_KEY="your_actual_api_key_here"
 # Linux/macOS:
-export GEMINI_API_KEY="AQ.Ab8RN6LOpXPUMzPJk""3mtq1N1auXZRhZd4F61slgTnCUazcEX4A"
+export GEMINI_API_KEY="your_actual_api_key_here"
 
 # 5. Launch interactive session mode
 python -m clause_anchor
@@ -169,17 +169,19 @@ pip install -r requirements.txt
 ```
 
 ### Step 4: Configure Gemini API Key
+Obtain a free-tier API key from [Google AI Studio](https://aistudio.google.com/apikey). Set it in your terminal environment:
+
 - **Windows PowerShell:**
   ```powershell
-  $env:GEMINI_API_KEY = "AQ.Ab8RN6LOpXPUMzPJk" + "3mtq1N1auXZRhZd4F61slgTnCUazcEX4A"
+  $env:GEMINI_API_KEY = "your_actual_api_key_here"
   ```
 - **Windows CMD:**
   ```cmd
-  set GEMINI_API_KEY="AQ.Ab8RN6LOpXPUMzPJk""3mtq1N1auXZRhZd4F61slgTnCUazcEX4A"
+  set GEMINI_API_KEY=your_actual_api_key_here
   ```
 - **Linux / macOS:**
   ```bash
-  export GEMINI_API_KEY="AQ.Ab8RN6LOpXPUMzPJk""3mtq1N1auXZRhZd4F61slgTnCUazcEX4A"
+  export GEMINI_API_KEY="your_actual_api_key_here"
   ```
 
 ---
