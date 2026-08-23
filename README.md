@@ -1,7 +1,7 @@
 # Clause-Anchor
 
 [![Python Version](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](https://www.python.org/)
-[![License](https://img.shields.io/badge/license-MIT-green)]()
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Build Status](https://img.shields.io/badge/tests-35%2F35%20passed%20(100%25)-success)]()
 [![LLM Engine](https://img.shields.io/badge/LLM-Gemini%203.6%20Flash-orange)](https://aistudio.google.com/)
 [![UI](https://img.shields.io/badge/CLI-Rich%20Terminal-purple)](https://github.com/Textualize/rich)
