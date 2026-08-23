@@ -65,14 +65,15 @@ def print_startup_banner():
     """Print the Phase 6 interactive mode startup banner."""
     banner_text = (
         "[bold cyan]Clause-Anchor Policy Assistant[/bold cyan] (Calder County HSP)\n"
-        "[dim]Sentence-Level Attribution & Diagnostic Refusal Engine[/dim]\n\n"
+        "[dim]Sentence & Claim-Level Attribution & Refusal Diagnostic Engine (Phase 7)[/dim]\n\n"
         "• [bold green]Interactive Mode:[/] Enter claim dates and policy questions.\n"
         "• Press [bold yellow]Enter[/] on date prompt to reuse previous date (defaults to today).\n"
         "• Type [bold red]exit[/] or [bold red]quit[/] at any prompt to exit.\n"
-        "• Run with [bold yellow]--run-tests[/] for 20-question verification suite.\n"
-        "• Run with [bold magenta]--gap-report[/] for policy gap audit table."
+        "• Run with [bold yellow]--run-tests[/] for 35-question evaluation suite.\n"
+        "• Run with [bold magenta]--gap-report[/] for policy gap audit table.\n"
+        "• Run with [bold cyan]--trace[/] for step-by-step pipeline execution trace."
     )
-    console.print(Panel(banner_text, title="[bold blue]Welcome to Clause-Anchor (Phase 6)[/bold blue]", border_style="blue"))
+    console.print(Panel(banner_text, title="[bold blue]Welcome to Clause-Anchor (Phase 7)[/bold blue]", border_style="blue"))
 
 
 def run_pipeline(question: str, date_str: Optional[str], index, clauses, trace: bool = False):
@@ -349,7 +350,7 @@ def main():
     parser.add_argument(
         "--run-tests", "-t",
         action="store_true",
-        help="Run the automated test suite (Q1-Q20) and display verification summary table",
+        help="Run the automated test suite (Q1-Q35) and display verification summary table",
     )
     parser.add_argument(
         "--gap-report", "-g",
