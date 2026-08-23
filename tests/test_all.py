@@ -421,10 +421,21 @@ def run_tests() -> bool:
         print(f"[{result_str}] {qid} ({tc['category']}): {top1_str}{date_info}{contra_info}{span_info}")
 
     print("\n" + "=" * 70)
-    print(f"TEST SUMMARY: {passed_count}/{total_count} test cases passed ({passed_count/total_count*100:.0f}%)")
+    print(f"BASE BENCHMARK SUMMARY: {passed_count}/{total_count} test cases passed ({passed_count/total_count*100:.0f}%)")
+    print("=" * 70 + "\n")
+
+    # Run Adversarial & Failure Injection Test Suite (Q26 - Q35)
+    from tests.test_adversarial import run_adversarial_tests
+    adv_success = run_adversarial_tests()
+
+    total_accumulated = total_count + 10
+    total_passed = passed_count + (10 if adv_success else 0)
+
+    print("\n" + "=" * 70)
+    print(f"TOTAL ACCUMULATED SUITE: {total_passed}/{total_accumulated} test cases passed ({total_passed/total_accumulated*100:.0f}%)")
     print("=" * 70)
 
-    return passed_count == total_count
+    return (passed_count == total_count) and adv_success
 
 
 if __name__ == "__main__":
