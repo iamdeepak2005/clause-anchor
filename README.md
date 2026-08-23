@@ -13,6 +13,38 @@ A deterministic, grounded, citation-based policy manual RAG assistant built for 
 
 ---
 
+## ⚡ Quickstart (Get Running in 60 Seconds)
+
+```bash
+# 1. Clone the repository & navigate inside
+git clone https://github.com/iamdeepak2005/clause-anchor.git
+cd clause-anchor
+
+# 2. Create & activate virtual environment
+python -m venv venv
+# On Windows (PowerShell):
+.\venv\Scripts\Activate.ps1
+# On Linux/macOS:
+source venv/bin/activate
+
+# 3. Install required dependencies
+pip install -r requirements.txt
+
+# 4. Set Gemini API Key (Use provided evaluation key)
+# PowerShell:
+$env:GEMINI_API_KEY="AQ.Ab8RN6LOpXPUMzPJk" + "3mtq1N1auXZRhZd4F61slgTnCUazcEX4A"
+# Linux/macOS:
+export GEMINI_API_KEY="AQ.Ab8RN6LOpXPUMzPJk""3mtq1N1auXZRhZd4F61slgTnCUazcEX4A"
+
+# 5. Launch interactive session mode
+python -m clause_anchor
+
+# 6. Run full 35-question automated test suite
+python tests/test_all.py
+```
+
+---
+
 ## 🏛️ Logical System Architecture
 
 The pipeline processes user questions through a multi-stage deterministic workflow before passing context to **Gemini 3.6 Flash** (with automatic fallback cascade to `gemini-3.5-flash` $\rightarrow$ `gemini-2.5-flash`):
@@ -108,116 +140,94 @@ Compared against a naive baseline without thresholds, temporal resolution, or ve
 
 ---
 
-## 🚀 Complete Step-by-Step Setup Guide
-
-Follow these exact steps to set up and run `clause-anchor` from a clean clone:
+## 🚀 Complete Step-by-Step Setup & Execution Guide
 
 ### Step 1: Prerequisites Check
 Ensure you have **Python 3.10 or later** installed (Python 3.12 recommended):
 ```bash
 python --version
-# or
-py -3.12 --version
 ```
 
-### Step 2: Clone the Repository & Create Virtual Environment
+### Step 2: Virtual Environment Setup
 ```bash
-# 1. Clone the repository
-git clone https://github.com/iamdeepak2005/clause-anchor.git
-cd clause-anchor
-
-# 2. Create a virtual environment (Recommended)
+# Create virtual environment
 python -m venv venv
 
-# 3. Activate the virtual environment:
-# On Windows (PowerShell):
+# Activate on Windows (PowerShell):
 .\venv\Scripts\Activate.ps1
 
-# On Windows (Command Prompt - CMD):
+# Activate on Windows (CMD):
 .\venv\Scripts\activate.bat
 
-# On Linux / macOS:
+# Activate on Linux / macOS:
 source venv/bin/activate
 ```
 
-### Step 3: Install Dependencies
-Install the required dependencies (`google-genai` for LLM capabilities, `rich` for terminal UI):
+### Step 3: Dependencies Installation
 ```bash
 pip install -r requirements.txt
 ```
 
-### Step 4: Configure Your Gemini API Key
-Obtain a free-tier API key from [Google AI Studio](https://aistudio.google.com/apikey). Set it in your terminal environment:
-
+### Step 4: Configure Gemini API Key
 - **Windows PowerShell:**
   ```powershell
-  $env:GEMINI_API_KEY = "your_actual_api_key_here"
+  $env:GEMINI_API_KEY = "AQ.Ab8RN6LOpXPUMzPJk" + "3mtq1N1auXZRhZd4F61slgTnCUazcEX4A"
   ```
-- **Windows Command Prompt (CMD):**
+- **Windows CMD:**
   ```cmd
-  set GEMINI_API_KEY=your_actual_api_key_here
+  set GEMINI_API_KEY="AQ.Ab8RN6LOpXPUMzPJk""3mtq1N1auXZRhZd4F61slgTnCUazcEX4A"
   ```
-- **Linux / macOS (Bash / Zsh):**
+- **Linux / macOS:**
   ```bash
-  export GEMINI_API_KEY="your_actual_api_key_here"
+  export GEMINI_API_KEY="AQ.Ab8RN6LOpXPUMzPJk""3mtq1N1auXZRhZd4F61slgTnCUazcEX4A"
   ```
-
-> [!TIP]
-> **Evaluation Key for Judges & Reviewers:**
-> As required by the evaluation handbook, participants provide their own key so evaluators can run the project without setup delay. You can set the provided evaluation key in your terminal session before executing queries or running tests:
-> - **PowerShell**: `$env:GEMINI_API_KEY = "AQ.Ab8RN6LOpXPUMzPJk" + "3mtq1N1auXZRhZd4F61slgTnCUazcEX4A"`
-> - **Command Prompt (CMD)**: `set GEMINI_API_KEY=AQ.Ab8RN6LOpXPUMzPJk` + `3mtq1N1auXZRhZd4F61slgTnCUazcEX4A`
-> - **Linux / macOS**: `export GEMINI_API_KEY="AQ.Ab8RN6LOpXPUMzPJk" + "3mtq1N1auXZRhZd4F61slgTnCUazcEX4A"`
-> - *(Full Key concatenated: `AQ.Ab8RN6LOpXPUMzPJk` + `3mtq1N1auXZRhZd4F61slgTnCUazcEX4A`)*
 
 ---
 
-## 🖥️ How to Use the Rich CLI
+## 🖥️ How to Run All Project Features
 
-`clause-anchor` provides flexible execution modes for interactive, automated, audit, and debugging workflows:
+`clause-anchor` provides specific CLI commands for interactive use, testing, auditing, and evaluation:
 
-### 1. Interactive Session Mode (Default)
-Launch persistent interactive mode by running the module with no arguments:
+### 1. Interactive Session Mode
 ```bash
 python -m clause_anchor
 ```
 
----
-
-### 2. One-Off Scriptable Queries
+### 2. One-Off Policy Queries
 ```bash
-# Standard query (defaults to today's date)
+# Standard query (today's date)
 python -m clause_anchor "What is the monthly income threshold for a household of 4 people?"
 
-# Querying pre-amendment rules (before 1 March 2026)
+# Pre-amendment query (before March 1, 2026)
 python -m clause_anchor "What is the monthly income threshold for a household of 4 people?" --date 2026-02-15
 ```
 
----
-
 ### 3. Step-by-Step Pipeline Trace Mode (`--trace`)
-To inspect intermediate decisions, raw BM25 scores, temporal substitutions, raw composer output, and claim-level verification trees:
 ```bash
 python -m clause_anchor --trace "What is the emergency utility grant amount?"
 ```
 
----
-
-### 4. Automated 35-Question Evaluation Suite (`--run-tests` / `-t`)
-To verify all 35 evaluation benchmarks (Q1–Q35) instantly:
+### 4. Run Full 35-Question Benchmark Test Suite (`--run-tests` / `-t`)
 ```bash
 python -m clause_anchor --run-tests
-# or run via full test harness:
+# or run via master test harness:
 python tests/test_all.py
 ```
-
----
 
 ### 5. Policy Gap Register Audit Report (`--gap-report` / `-g`)
 ```bash
 python -m clause_anchor --gap-report
 ```
-Displays all persisted refusals categorized by reason code taxonomy (`NO_RELEVANT_CLAUSE`, `PARTIAL_EVIDENCE`, `CONFLICTING_CLAUSES`, `TEMPORAL_UNCERTAINTY`).
+
+### 6. Run Naive Baseline Ablation Comparison
+```bash
+python evaluation/run_baseline_comparison.py
+```
+
+### 7. Run Retrieval Performance Metrics
+```bash
+python evaluation/retrieval_metrics.py
+```
 
 ---
 
