@@ -3,7 +3,7 @@
 [![Python Version](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-green)]()
 [![Build Status](https://img.shields.io/badge/tests-25%2F25%20passed%20(100%25)-success)]()
-[![LLM Engine](https://img.shields.io/badge/LLM-Gemini%202.5%20Flash-orange)](https://aistudio.google.com/)
+[![LLM Engine](https://img.shields.io/badge/LLM-Gemini%203.6%20Flash-orange)](https://aistudio.google.com/)
 [![UI](https://img.shields.io/badge/CLI-Rich%20Terminal-purple)](https://github.com/Textualize/rich)
 
 A deterministic, grounded, citation-based policy manual RAG assistant built for the **Calder County Household Support Program (HSP)**. It answers questions using exact clause references (`§N.M.P`), detects internal policy contradictions, handles legislative amendments dynamically under **Amendment No. 2026-01**, verifies grounding sentence-by-sentence with a deterministic firewall, generates counterfactual diagnostic refusals, and logs auditable policy gap reports.
@@ -15,7 +15,7 @@ A deterministic, grounded, citation-based policy manual RAG assistant built for 
 
 ## 🏛️ System Architecture
 
-The pipeline processes user questions through a multi-stage deterministic workflow before passing context to **Gemini 2.5 Flash** (with automatic fallback to `gemini-3.5-flash` / `gemini-3.6-flash`):
+The pipeline processes user questions through a multi-stage deterministic workflow before passing context to **Gemini 3.6 Flash** (with automatic fallback to `gemini-3.5-flash` $\rightarrow$ `gemini-2.5-flash`):
 
 ```mermaid
 graph TD

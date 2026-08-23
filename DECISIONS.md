@@ -21,7 +21,7 @@ The system adheres to three core design constraints:
 |:---|:---|:---|:---|
 | **Core Runtime** | **Python (3.10 – 3.12)** | TypeScript / Node.js, Go, Rust | 🟢 Native standard library (`re`, `dataclasses`, `json`, `pathlib`), zero-compile overhead, seamless SDK ecosystem, high code auditability for judges. |
 | **Generative LLM SDK** | **Google GenAI SDK (`google-genai`)** | Legacy `google-generativeai`, OpenAI SDK, LangChain | 🟢 Official modern Google SDK (`from google import genai`), native structured JSON enforcement, clean key management via `GEMINI_API_KEY`. |
-| **LLM Model Target** | **`gemini-2.5-flash` (Primary)** | `gemini-3.5-flash`, `gemini-3.6-flash`, GPT-4o | 🟢 Free-tier access (zero paid license requirement), ultra-fast sub-second latency (~600ms), resilient multi-model fallback cascade (`call_gemini_with_fallback`) for 503 errors. |
+| **LLM Model Target** | **`gemini-3.6-flash` (Primary)** | `gemini-3.5-flash`, `gemini-2.5-flash`, GPT-4o | 🟢 Free-tier access (zero paid license requirement), ultra-fast sub-second latency (~800ms), resilient multi-model fallback cascade (`3.6-flash` $\rightarrow$ `3.5-flash` $\rightarrow$ `2.5-flash`) for 503 errors. |
 | **User Interface (UI)** | **Rich Terminal Framework (`rich`)** | Web Dashboard (React/Next.js), Streamlit, Plain Print | 🟢 Instant zero-latency startup, color-coded visual palette (Green/Orange/Red/Yellow/Magenta), scriptable CLI flags (`--run-tests`, `--gap-report`), zero web server overhead. |
 | **Persistence Store** | **Append-Only JSONL (`gap_register.jsonl`)** | SQLite / Relational DB, Redis | 🟢 Zero-config human-readable audit log, append-only throughput, git-ignorable persistent register, simple JSON serialization. |
 

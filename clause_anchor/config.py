@@ -19,11 +19,11 @@ TOP_N_RESULTS = 5  # how many candidate clauses the retriever returns
 
 # --- LLM settings ---
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-PRIMARY_MODEL = "gemini-2.5-flash"
+PRIMARY_MODEL = "gemini-3.6-flash"
 FALLBACK_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-3.5-flash",
     "gemini-3.6-flash",
+    "gemini-3.5-flash",
+    "gemini-2.5-flash",
 ]
 
 
@@ -32,7 +32,7 @@ def call_gemini_with_fallback(client, contents, config, preferred_model: str = P
     Attempts to generate content using preferred_model first.
     If 503 Service Unavailable, 429 Rate Limit, or Model Not Found errors occur,
     automatically cascades to fallback models:
-    [gemini-3.6-flash -> gemini-2.5-flash -> gemini-2.0-flash -> gemini-1.5-flash].
+    [gemini-3.6-flash -> gemini-3.5-flash -> gemini-2.5-flash].
     """
     import time
 
